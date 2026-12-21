@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" shape-rendering="crispEdges">
+  <!-- Neo-Brutalist butter-yellow rounded badge so Oyen pops on light & dark browser tabs -->
+  <rect x="0" y="0" width="22" height="22" rx="5" fill="#1E293B" />
+  <rect x="1" y="1" width="20" height="20" rx="4" fill="#FDE047" />
+
+  <!-- Pixel-art Oyen head (exact OyenMiniIcon grid centered at +2,+3) -->
+  <g transform="translate(2 3)">
+    <!-- Ears -->
+    <rect x="2" y="1" width="3" height="4" fill="#1E293B" />
+    <rect x="3" y="2" width="2" height="3" fill="#F97316" />
+    <rect x="3" y="3" width="1" height="2" fill="#FDA4AF" />
+
+    <rect x="13" y="1" width="3" height="4" fill="#1E293B" />
+    <rect x="13" y="2" width="2" height="3" fill="#F97316" />
+    <rect x="14" y="3" width="1" height="2" fill="#FDA4AF" />
+
+    <!-- Head -->
+    <rect x="2" y="4" width="14" height="11" fill="#1E293B" />
+    <rect x="1" y="5" width="16" height="9" fill="#1E293B" />
+    <rect x="3" y="5" width="12" height="9" fill="#F97316" />
+    <rect x="2" y="6" width="14" height="7" fill="#FB923C" />
+
+    <!-- Forehead stripe -->
+    <rect x="8" y="5" width="2" height="2" fill="#C2410C" />
+
+    <!-- Huge goofy eyes -->
+    <rect x="3" y="7" width="4" height="3" fill="#FFFFFF" />
+    <rect x="5" y="8" width="2" height="2" fill="#1E293B" />
+    <rect x="5" y="8" width="1" height="1" fill="#FFFFFF" />
+
+    <rect x="11" y="7" width="4" height="3" fill="#FFFFFF" />
+    <rect x="11" y="8" width="2" height="2" fill="#1E293B" />
+    <rect x="11" y="8" width="1" height="1" fill="#FFFFFF" />
+
+    <!-- White muzzle + nose + mini blep -->
+    <rect x="6" y="11" width="6" height="3" fill="#FFFFFF" />
+    <rect x="8" y="11" width="2" height="1" fill="#FB7185" />
+    <rect x="8" y="12" width="2" height="1" fill="#1E293B" />
+    <rect x="8" y="13" width="2" height="1" fill="#FB7185" />
+  </g>
+</svg>
