@@ -1,11 +1,12 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { ImagePlus, Plus, Trash2, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Camera, ImagePlus, Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatRupiah } from '@/lib/format';
+import { prepareReceiptImageFile } from '@/lib/receipt-image';
 import { scrollToFormAndFocus, smoothScrollToElement } from '@/lib/scroll';
 
 export interface EventMemberOption {
@@ -120,9 +121,46 @@ export function ExpenseForm({
     ];
   });
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+  const [isPreparingReceipt, setIsPreparingReceipt] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const formTopRef = useRef<HTMLFormElement>(null);
   const receiptInputRef = useRef<HTMLInputElement>(null);
+  const receiptCameraInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!receiptFile) {
+      setReceiptPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(receiptFile);
+    setReceiptPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [receiptFile]);
+
+  const handleReceiptSelected = async (
+    rawFile: File | null,
+    inputEl: HTMLInputElement,
+  ) => {
+    if (!rawFile) {
+      setReceiptFile(null);
+      return;
+    }
+    setIsPreparingReceipt(true);
+    try {
+      const prepared = await prepareReceiptImageFile(rawFile);
+      setReceiptFile(prepared);
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Foto nota gagal diproses. Coba pilih atau foto ulang ya.',
+      );
+      inputEl.value = '';
+    } finally {
+      setIsPreparingReceipt(false);
+    }
+  };
 
   const reportValidationError = (msg: string) => {
     setValidationError(msg);
@@ -594,18 +632,31 @@ export function ExpenseForm({
             className="brutal-input py-2 text-sm rupiah"
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label htmlFor="exp-receipt" className="text-xs font-bold text-ink">
-            Foto Struk (Opsional, maks 2MB)
+            Foto Nota / Struk (Opsional)
           </label>
           <div className="flex items-center gap-1.5">
+            <label
+              htmlFor="exp-receipt-camera"
+              aria-label="Buka kamera untuk foto nota"
+              title="Buka Kamera"
+              className="md:hidden brutal-btn bg-butter px-2.5 py-2 text-xs text-ink cursor-pointer shrink-0"
+            >
+              <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Kamera</span>
+            </label>
             <label
               htmlFor="exp-receipt"
               className="brutal-input py-2 text-xs flex items-center gap-2 cursor-pointer truncate flex-1"
             >
               <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="truncate">
-                {receiptFile ? receiptFile.name : 'Pilih JPG / PNG / WEBP'}
+                {isPreparingReceipt
+                  ? 'Memproses foto...'
+                  : receiptFile
+                    ? receiptFile.name
+                    : 'Pilih JPG / PNG / WEBP'}
               </span>
             </label>
             {receiptFile ? (
@@ -616,6 +667,9 @@ export function ExpenseForm({
                   if (receiptInputRef.current) {
                     receiptInputRef.current.value = '';
                   }
+                  if (receiptCameraInputRef.current) {
+                    receiptCameraInputRef.current.value = '';
+                  }
                 }}
                 aria-label="Hapus foto struk terpilih"
                 title="Hapus file"
@@ -625,21 +679,45 @@ export function ExpenseForm({
               </button>
             ) : null}
           </div>
+          {receiptPreviewUrl ? (
+            <div className="flex items-center gap-2 p-2 rounded-xl border-[1.5px] border-ink bg-canvas">
+              <img
+                src={receiptPreviewUrl}
+                alt="Pratinjau foto nota"
+                className="w-10 h-10 rounded-lg object-cover border border-ink shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-extrabold text-ink truncate">
+                  {receiptFile?.name}
+                </p>
+                <p className="text-[10px] font-semibold text-slate-600">
+                  {receiptFile
+                    ? `${Math.max(1, Math.round(receiptFile.size / 1024))} KB siap dilampirkan`
+                    : ''}
+                </p>
+              </div>
+            </div>
+          ) : null}
+          <input
+            ref={receiptCameraInputRef}
+            id="exp-receipt-camera"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={(e) =>
+              void handleReceiptSelected(e.target.files?.[0] ?? null, e.target)
+            }
+          />
           <input
             ref={receiptInputRef}
             id="exp-receipt"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             className="sr-only"
-            onChange={(e) => {
-              const file = e.target.files?.[0] ?? null;
-              if (file && file.size > 2 * 1024 * 1024) {
-                toast.error('Ukuran foto struk maksimal 2MB.');
-                e.target.value = '';
-                return;
-              }
-              setReceiptFile(file);
-            }}
+            onChange={(e) =>
+              void handleReceiptSelected(e.target.files?.[0] ?? null, e.target)
+            }
           />
         </div>
       </div>
@@ -668,7 +746,7 @@ export function ExpenseForm({
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
-          disabled={submitMutation.isPending}
+          disabled={submitMutation.isPending || isPreparingReceipt}
           className="brutal-btn bg-lime px-5 py-2.5 text-sm text-ink"
         >
           {submitMutation.isPending

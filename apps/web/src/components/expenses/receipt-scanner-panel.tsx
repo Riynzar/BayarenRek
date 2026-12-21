@@ -3,6 +3,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
+  Camera,
   RotateCcw,
   RotateCw,
   ScanLine,
@@ -14,76 +15,14 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import { ApiError, apiFetch } from '@/lib/api';
+import {
+  prepareReceiptImageFile,
+  renderRotatedReceiptFile,
+} from '@/lib/receipt-image';
 
 export interface ScannedReceiptOutput {
   items: Array<{ name: string; quantity: number; price: number }>;
   totalAmount: number;
-}
-
-/**
- * Renders a rotated copy of the receipt photo onto an offscreen canvas so the
- * straightened JPEG (<2MB) is uploaded directly to OCR.
- */
-async function renderRotatedReceiptFile(
-  file: File,
-  degreesCW: number,
-): Promise<File> {
-  const normalized = ((degreesCW % 360) + 360) % 360;
-  if (normalized === 0) {
-    return file;
-  }
-
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Gagal memproses rotasi gambar.'));
-      el.src = objectUrl;
-    });
-
-    const maxInputDim = 1600;
-    const scale = Math.min(
-      1,
-      maxInputDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1),
-    );
-    const srcW = Math.max(1, Math.round(img.naturalWidth * scale));
-    const srcH = Math.max(1, Math.round(img.naturalHeight * scale));
-
-    const rad = (degreesCW * Math.PI) / 180;
-    const absCos = Math.abs(Math.cos(rad));
-    const absSin = Math.abs(Math.sin(rad));
-    const outW = Math.max(1, Math.round(srcW * absCos + srcH * absSin));
-    const outH = Math.max(1, Math.round(srcW * absSin + srcH * absCos));
-
-    const canvas = document.createElement('canvas');
-    canvas.width = outW;
-    canvas.height = outH;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      return file;
-    }
-
-    ctx.fillStyle = '#FAF9F6';
-    ctx.fillRect(0, 0, outW, outH);
-    ctx.translate(outW / 2, outH / 2);
-    ctx.rotate(rad);
-    ctx.drawImage(img, -srcW / 2, -srcH / 2, srcW, srcH);
-
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, 'image/jpeg', 0.92),
-    );
-    if (!blob) {
-      return file;
-    }
-
-    const baseName = file.name.replace(/\.[^.]+$/, '') || 'receipt';
-    return new File([blob], `${baseName}-straight.jpg`, {
-      type: 'image/jpeg',
-    });
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
 }
 
 export function ReceiptScannerPanel({
@@ -98,7 +37,9 @@ export function ReceiptScannerPanel({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [quarterTurns, setQuarterTurns] = useState(0); // multiples of 90 deg CW
   const [fineTilt, setFineTilt] = useState(0); // -35..+35 deg CW
+  const [isPreparingPhoto, setIsPreparingPhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const totalRotationDeg = quarterTurns * 90 + fineTilt;
 
@@ -148,6 +89,32 @@ export function ReceiptScannerPanel({
     setFineTilt(0);
   };
 
+  const handleIncomingFile = async (
+    rawFile: File | null,
+    inputEl: HTMLInputElement,
+  ) => {
+    if (!rawFile) {
+      setSelectedFile(null);
+      resetOrientation();
+      return;
+    }
+    setIsPreparingPhoto(true);
+    try {
+      const prepared = await prepareReceiptImageFile(rawFile);
+      setSelectedFile(prepared);
+      resetOrientation();
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Foto nota gagal diproses. Coba ambil ulang ya.',
+      );
+      inputEl.value = '';
+    } finally {
+      setIsPreparingPhoto(false);
+    }
+  };
+
   return (
     <section className="brutal-card p-5 bg-white space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -177,34 +144,72 @@ export function ReceiptScannerPanel({
       </div>
 
       <div className="space-y-3">
+        {/* Mobile-only direct rear camera & gallery picker */}
+        <div className="md:hidden grid grid-cols-2 gap-2.5">
+          <label
+            htmlFor="ocr-receipt-camera-input"
+            className="brutal-btn bg-butter text-ink py-3 px-3 text-xs cursor-pointer text-center"
+          >
+            <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{isPreparingPhoto ? 'Memproses...' : 'Buka Kamera'}</span>
+          </label>
+          <label
+            htmlFor="ocr-receipt-input"
+            className="brutal-btn bg-white text-ink py-3 px-3 text-xs cursor-pointer text-center"
+          >
+            <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Pilih Galeri</span>
+          </label>
+        </div>
+
+        {/* Desktop upload dropzone */}
         <label
           htmlFor="ocr-receipt-input"
-          className="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed border-ink bg-canvas hover:bg-butter/20 cursor-pointer transition-colors"
+          className="hidden md:flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed border-ink bg-canvas hover:bg-butter/20 cursor-pointer transition-colors"
         >
           <Upload className="w-6 h-6 text-ink" aria-hidden="true" />
           <span className="text-sm font-extrabold text-ink text-center break-all">
-            {selectedFile ? selectedFile.name : 'Pilih Foto Struk (JPG, PNG, WEBP)'}
+            {isPreparingPhoto
+              ? 'Menyiapkan foto struk...'
+              : selectedFile
+                ? selectedFile.name
+                : 'Pilih Foto Struk (JPG, PNG, WEBP)'}
           </span>
           <span className="text-xs text-slate-500">
-            Maksimal 2MB · Foto tegak &amp; jelas menghasilkan pembacaan terbaik
+            Foto otomatis dikompres jika lebih dari 2MB · Foto tegak &amp; jelas menghasilkan pembacaan terbaik
           </span>
         </label>
+
+        {selectedFile ? (
+          <p className="md:hidden text-xs font-bold text-slate-700 truncate">
+            File siap scan: <span className="text-ink">{selectedFile.name}</span>
+          </p>
+        ) : (
+          <p className="md:hidden text-[11px] text-slate-500">
+            Foto dari kamera HP otomatis dikompres agar pas di bawah 2MB.
+          </p>
+        )}
+
+        <input
+          ref={cameraInputRef}
+          id="ocr-receipt-camera-input"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          onChange={(e) =>
+            void handleIncomingFile(e.target.files?.[0] ?? null, e.target)
+          }
+        />
         <input
           ref={fileInputRef}
           id="ocr-receipt-input"
           type="file"
           accept="image/jpeg,image/png,image/webp"
           className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0] ?? null;
-            if (file && file.size > 2 * 1024 * 1024) {
-              toast.error('Ukuran foto struk maksimal 2MB.');
-              e.target.value = '';
-              return;
-            }
-            setSelectedFile(file);
-            resetOrientation();
-          }}
+          onChange={(e) =>
+            void handleIncomingFile(e.target.files?.[0] ?? null, e.target)
+          }
         />
 
         {previewUrl ? (
@@ -318,7 +323,7 @@ export function ReceiptScannerPanel({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={!selectedFile || scanMutation.isPending}
+            disabled={!selectedFile || isPreparingPhoto || scanMutation.isPending}
             onClick={() => selectedFile && scanMutation.mutate(selectedFile)}
             className="brutal-btn bg-lime px-5 py-2.5 text-sm text-ink"
           >
@@ -334,6 +339,9 @@ export function ReceiptScannerPanel({
                 resetOrientation();
                 if (fileInputRef.current) {
                   fileInputRef.current.value = '';
+                }
+                if (cameraInputRef.current) {
+                  cameraInputRef.current.value = '';
                 }
               }}
               className="brutal-btn bg-white hover:bg-rose-50 px-4 py-2.5 text-sm text-ink"
