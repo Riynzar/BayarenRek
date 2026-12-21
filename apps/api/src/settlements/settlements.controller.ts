@@ -33,6 +33,7 @@ import { SettlementsService } from './settlements.service';
 export class SettlementsController {
   constructor(private readonly settlementsService: SettlementsService) {}
 
+  // Ajukan pelunasan transfer dengan opsi unggah bukti bayar
   @Post('events/:eventId/settlements')
   @UseGuards(GroupMemberGuard)
   @UseInterceptors(FileInterceptor('proof', createImageUploadOptions('proofs')))
@@ -54,6 +55,7 @@ export class SettlementsController {
     );
   }
 
+  // Ajukan pelunasan offset lintas event secara atomik
   @Post('settlements/offset')
   @ApiOperation({
     summary:
@@ -66,6 +68,7 @@ export class SettlementsController {
     return this.settlementsService.createOffset(user.userId, dto);
   }
 
+  // Konfirmasi pengajuan pelunasan yang masih tertunda
   @Patch('settlements/:id/confirm')
   @ApiOperation({
     summary: 'Confirm a pending settlement (receiver for TRANSFER; counterparty for OFFSET)',
@@ -74,6 +77,7 @@ export class SettlementsController {
     return this.settlementsService.confirmSettlement(id, user.userId);
   }
 
+  // Tolak pengajuan pelunasan yang masih tertunda
   @Patch('settlements/:id/reject')
   @ApiOperation({
     summary: 'Reject a pending settlement (receiver for TRANSFER; counterparty for OFFSET)',
@@ -82,6 +86,7 @@ export class SettlementsController {
     return this.settlementsService.rejectSettlement(id, user.userId);
   }
 
+  // Batalkan pengajuan pelunasan milik sendiri yang belum diproses
   @Patch('settlements/:id/cancel')
   @ApiOperation({
     summary: 'Cancel own pending settlement submission',

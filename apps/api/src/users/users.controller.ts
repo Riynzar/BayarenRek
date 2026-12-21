@@ -35,6 +35,7 @@ import { UsersService } from './users.service';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  // Cari pengguna berdasarkan username atau email dengan filter privasi
   @Get('search')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({ summary: 'Search users by username or email (privacy filtered)' })
@@ -45,12 +46,14 @@ export class UsersController {
     return this.usersService.searchUsers(user.userId, query);
   }
 
+  // Perbarui profil pengguna yang sedang login
   @Patch('me')
   @ApiOperation({ summary: 'Update current user profile' })
   updateMe(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(user.userId, dto);
   }
 
+  // Unggah atau ganti foto avatar pengguna aktif
   @Post('me/avatar')
   @UseInterceptors(FileInterceptor('avatar', createImageUploadOptions('avatars')))
   @ApiConsumes('multipart/form-data')

@@ -41,6 +41,7 @@ export class ExpensesController {
     private readonly receiptScannerService: ReceiptScannerService,
   ) {}
 
+  // Ambil daftar pengeluaran event dengan filter dan paginasi
   @Get('events/:eventId/expenses')
   @UseGuards(GroupMemberGuard)
   @ApiOperation({
@@ -53,6 +54,7 @@ export class ExpensesController {
     return this.expensesService.listEventExpenses(eventId, query);
   }
 
+  // Catat pengeluaran baru (bagi rata atau per item) dengan struk
   @Post('events/:eventId/expenses')
   @UseGuards(GroupMemberGuard)
   @UseInterceptors(
@@ -71,6 +73,7 @@ export class ExpensesController {
     return this.expensesService.createExpense(eventId, user.userId, dto, receipt);
   }
 
+  // Pindai foto struk otomatis lewat layanan OCR
   @Post('expenses/scan-receipt')
   @UseInterceptors(
     FileInterceptor('receipt', createImageUploadOptions('receipts')),
@@ -83,12 +86,14 @@ export class ExpensesController {
     return this.receiptScannerService.scanReceiptFile(receipt);
   }
 
+  // Ambil detail lengkap satu pengeluaran
   @Get('expenses/:id')
   @ApiOperation({ summary: 'Get expense detail' })
   getExpense(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.expensesService.getExpense(id, user.userId);
   }
 
+  // Perbarui pengeluaran jika event belum terkunci pelunasan
   @Patch('expenses/:id')
   @UseInterceptors(
     FileInterceptor('receipt', createImageUploadOptions('receipts')),
@@ -106,6 +111,7 @@ export class ExpensesController {
     return this.expensesService.updateExpense(id, user.userId, dto, receipt);
   }
 
+  // Hapus pengeluaran jika event belum terkunci pelunasan
   @Delete('expenses/:id')
   @ApiOperation({
     summary: 'Delete expense (creator/ADMIN only, locked if pending or confirmed settlement exists)',

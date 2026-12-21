@@ -17,6 +17,7 @@ export interface AccessTokenPayload {
   jti: string;
 }
 
+// Ambil access_token JWT langsung dari cookie httpOnly request
 function extractAccessTokenFromCookie(req: Request): string | null {
   if (req && req.cookies && typeof req.cookies.access_token === 'string') {
     return req.cookies.access_token;
@@ -24,8 +25,10 @@ function extractAccessTokenFromCookie(req: Request): string | null {
   return null;
 }
 
+// Strategi Passport JWT buat verifikasi login & status akun aktif
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
+  // Setup ekstraktor JWT dari cookie & secret key verifikasi
   constructor(
     configService: ConfigService,
     private readonly prisma: PrismaService,
@@ -41,6 +44,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
+  // Validasi payload JWT ke DB & tolak jika user disuspend
   async validate(payload: AccessTokenPayload): Promise<AuthUser> {
     if (!payload?.sub) {
       throw new UnauthorizedException('Token tidak valid.');

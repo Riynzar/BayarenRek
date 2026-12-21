@@ -128,6 +128,7 @@ interface EventBalancesResponse {
   }>;
 }
 
+// Pemetaan label kategori pengeluaran ke Bahasa Indonesia
 const CATEGORY_LABELS: Record<ExpenseRecord['category'], string> = {
   FOOD: 'Makanan',
   TRANSPORT: 'Transport',
@@ -136,6 +137,7 @@ const CATEGORY_LABELS: Record<ExpenseRecord['category'], string> = {
   OTHER: 'Lainnya',
 };
 
+// Halaman detail event: pengeluaran, scan struk OCR, saldo, dan pelunasan
 export default function EventDetailPage() {
   const params = useParams<{ eventId: string }>();
   const eventId = params.eventId;
@@ -185,6 +187,7 @@ export default function EventDetailPage() {
     };
   }, []);
 
+  // Helper sorot singkat panel form pengeluaran atau scanner struk
   const flashPanel = useCallback((panel: 'expense' | 'scanner') => {
     setHighlightPanel(panel);
     if (highlightTimerRef.current !== null) {
@@ -195,6 +198,7 @@ export default function EventDetailPage() {
     }, 950);
   }, []);
 
+  // Buka form catat pengeluaran dan scroll ke input judul
   const openAndScrollToExpenseForm = useCallback(() => {
     setShowScanner(false);
     setShowAddForm(true);
@@ -202,6 +206,7 @@ export default function EventDetailPage() {
     scrollToFormAndFocus(() => expenseFormAnchorRef.current, 'exp-title', 92);
   }, [flashPanel]);
 
+  // Buka panel scan struk OCR dan scroll ke area scanner
   const openAndScrollToScanner = useCallback(() => {
     setEditingExpense(null);
     setShowAddForm(false);
@@ -210,6 +215,7 @@ export default function EventDetailPage() {
     scrollToFormAndFocus(() => scannerAnchorRef.current, undefined, 92);
   }, [flashPanel]);
 
+  // Dengarkan tombol FAB (+) untuk buka form pengeluaran baru
   useEffect(() => {
     const onFabAction = () => {
       setEditingExpense(null);
@@ -220,6 +226,7 @@ export default function EventDetailPage() {
     return () => window.removeEventListener(FAB_ACTION_EVENT, onFabAction);
   }, [openAndScrollToExpenseForm]);
 
+  // Tutup form atau panel scanner yang terbuka saat menekan Escape
   useEffect(() => {
     if (
       confirmState ||
@@ -240,6 +247,7 @@ export default function EventDetailPage() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [confirmState, showAddForm, editingExpense, showScanner, showEditEvent]);
 
+  // Query informasi detail event dan daftar anggotanya
   const eventQuery = useQuery({
     queryKey: ['event', eventId],
     enabled: Boolean(user),
@@ -249,6 +257,7 @@ export default function EventDetailPage() {
     },
   });
 
+  // Query ringkasan saldo, rekomendasi transfer, dan riwayat pelunasan
   const balancesQuery = useQuery({
     queryKey: ['event-balances', eventId],
     enabled: Boolean(user),
@@ -256,6 +265,7 @@ export default function EventDetailPage() {
       apiFetch<EventBalancesResponse>(`/events/${eventId}/balances`),
   });
 
+  // Query daftar pengeluaran event + filter cari, kategori, pembayar & paginasi
   const expensesQuery = useQuery({
     queryKey: ['event-expenses', eventId, q, category, paidById, page],
     enabled: Boolean(user),
@@ -270,6 +280,7 @@ export default function EventDetailPage() {
     },
   });
 
+  // Refresh semua cache data event, saldo, pengeluaran, dan utang
   const invalidateEventData = () => {
     queryClient.invalidateQueries({ queryKey: ['event', eventId] });
     queryClient.invalidateQueries({ queryKey: ['event-balances', eventId] });
@@ -277,6 +288,7 @@ export default function EventDetailPage() {
     queryClient.invalidateQueries({ queryKey: ['debts'] });
   };
 
+  // Hapus pengeluaran tertentu lalu hitung ulang saldo anggota
   const deleteExpenseMutation = useMutation({
     mutationFn: (expenseId: string) =>
       apiFetch(`/expenses/${expenseId}`, { method: 'DELETE' }),
@@ -293,6 +305,7 @@ export default function EventDetailPage() {
     },
   });
 
+  // Simpan perubahan judul, catatan, dan tanggal event
   const updateEventMutation = useMutation({
     mutationFn: () =>
       apiFetch(`/events/${eventId}`, {
@@ -318,6 +331,7 @@ export default function EventDetailPage() {
     },
   });
 
+  // Hapus event beserta seluruh catatannya secara permanen
   const deleteEventMutation = useMutation({
     mutationFn: () => apiFetch(`/events/${eventId}`, { method: 'DELETE' }),
     onSuccess: () => {
@@ -337,6 +351,7 @@ export default function EventDetailPage() {
     },
   });
 
+  // Konfirmasi pelunasan sebagai LUNAS dan tampilkan efek konfeti
   const confirmSettlementMutation = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/settlements/${id}/confirm`, { method: 'PATCH' }),
@@ -352,6 +367,7 @@ export default function EventDetailPage() {
     },
   });
 
+  // Tolak pengajuan pelunasan yang masuk di event ini
   const rejectSettlementMutation = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/settlements/${id}/reject`, { method: 'PATCH' }),
@@ -366,6 +382,7 @@ export default function EventDetailPage() {
     },
   });
 
+  // Batalkan pengajuan pelunasan yang dibuat sendiri
   const cancelSettlementMutation = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/settlements/${id}/cancel`, { method: 'PATCH' }),

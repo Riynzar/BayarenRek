@@ -24,6 +24,7 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { RequestRegisterOtpDto } from './dto/request-register-otp.dto';
 
+// Konfigurasi masa berlaku token JWT dan aturan cooldown OTP
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60; // 15 minutes
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 const OTP_TTL_SECONDS = 10 * 60; // 10 minutes
@@ -41,6 +42,7 @@ export interface SafeUserView {
   createdAt: Date;
 }
 
+// Service logika autentikasi, OTP email, & rotasi refresh token
 @Injectable()
 export class AuthService {
   constructor(
@@ -50,10 +52,12 @@ export class AuthService {
     private readonly mailService: MailService,
   ) {}
 
+  // Hash refresh token pakai SHA-256 sebelum disimpan ke DB
   private hashToken(rawToken: string): string {
     return crypto.createHash('sha256').update(rawToken).digest('hex');
   }
 
+  // Hash kode OTP pakai HMAC-SHA256 biar aman di DB
   private hashOtp(email: string, code: string): string {
     return crypto
       .createHmac('sha256', this.getAccessSecret())
@@ -61,6 +65,7 @@ export class AuthService {
       .digest('hex');
   }
 
+  // Bandingkan hash secara constant-time biar kebal timing attack
   private isHashEqual(expectedHex: string, actualHex: string): boolean {
     const expected = Buffer.from(expectedHex, 'hex');
     const actual = Buffer.from(actualHex, 'hex');
@@ -70,6 +75,7 @@ export class AuthService {
     return crypto.timingSafeEqual(expected, actual);
   }
 
+  // Escape karakter HTML buat cegah injeksi di template email
   private escapeHtml(raw: string): string {
     return raw
       .replace(/&/g, '&amp;')
@@ -79,14 +85,17 @@ export class AuthService {
       .replace(/'/g, '&#39;');
   }
 
+  // Ambil secret key JWT untuk access token dari env
   private getAccessSecret(): string {
     return this.configService.getOrThrow<string>('JWT_ACCESS_SECRET');
   }
 
+  // Ambil secret key JWT untuk refresh token dari env
   private getRefreshSecret(): string {
     return this.configService.getOrThrow<string>('JWT_REFRESH_SECRET');
   }
 
+  // Susun opsi keamanan cookie httpOnly, Secure, dan SameSite
   private buildBaseCookieOptions(): CookieOptions {
     const secure = this.configService.get<string>('COOKIE_SECURE') === 'true';
     const rawSameSite = (
@@ -107,12 +116,14 @@ export class AuthService {
     return options;
   }
 
+  // Ambil path khusus cookie refresh token (default /auth)
   private getRefreshCookiePath(): string {
     return (
       this.configService.get<string>('COOKIE_REFRESH_PATH') || '/auth'
     ).trim();
   }
 
+  // Pasang cookie access_token & refresh_token httpOnly ke response
   setAuthCookies(
     res: Response,
     accessToken: string,
@@ -134,6 +145,7 @@ export class AuthService {
     });
   }
 
+  // Hapus cookie access_token & refresh_token saat logout/sesi batal
   clearAuthCookies(res: Response): void {
     const base = this.buildBaseCookieOptions();
     res.clearCookie('access_token', { ...base, path: '/' });
@@ -143,6 +155,7 @@ export class AuthService {
     });
   }
 
+  // Filter data user biar passwordHash tidak ikut terkirim ke client
   toSafeUser(user: {
     id: string;
     name: string;
@@ -165,6 +178,7 @@ export class AuthService {
     };
   }
 
+  // Terbitkan pasangan JWT access & refresh token lalu simpan ke DB
   private async issueTokenPair(
     user: { id: string; email: string; username: string },
     familyId?: string,
@@ -210,6 +224,7 @@ export class AuthService {
     return { accessToken, refreshToken, familyId: resolvedFamilyId };
   }
 
+  // Cek keunikan email, username, dan nama sebelum pendaftaran
   private async assertUniqueUserIdentity(params: {
     email: string;
     username: string;
@@ -242,6 +257,7 @@ export class AuthService {
     throw new ConflictException('Nama sudah digunakan.');
   }
 
+  // Buat OTP daftar 6 digit (dengan cooldown) lalu kirim ke SMTP
   async requestRegisterOtp(dto: RequestRegisterOtpDto) {
     await this.assertUniqueUserIdentity({
       email: dto.email,
@@ -347,6 +363,7 @@ export class AuthService {
     };
   }
 
+  // Validasi OTP daftar, simpan akun baru, & langsung login
   async register(dto: RegisterDto, res: Response) {
     await this.assertUniqueUserIdentity({
       email: dto.email,
@@ -435,6 +452,7 @@ export class AuthService {
     return { user: this.toSafeUser(user) };
   }
 
+  // Cari akun berdasarkan email atau username (case-insensitive)
   private async findUserByIdentifier(rawIdentifier: string) {
     const cleaned = rawIdentifier.trim().toLowerCase().replace(/^@/, '');
     if (!cleaned) {
@@ -447,6 +465,7 @@ export class AuthService {
     });
   }
 
+  // Verifikasi akun, status suspend, & password bcrypt lalu login
   async login(dto: LoginDto, res: Response) {
     const rawIdentifier = (dto.identifier || dto.email || '').trim();
     if (!rawIdentifier) {
@@ -476,6 +495,7 @@ export class AuthService {
     return { user: this.toSafeUser(user) };
   }
 
+  // Buat OTP lupa password & kirim email tanpa bocorkan status akun
   async requestPasswordResetOtp(dto: RequestPasswordResetDto) {
     const genericResponse = {
       message:
@@ -581,6 +601,7 @@ export class AuthService {
     return genericResponse;
   }
 
+  // Validasi OTP reset, update password baru, & cabut semua sesi
   async resetPassword(dto: ResetPasswordDto) {
     const user = await this.findUserByIdentifier(dto.identifier);
     if (!user) {
@@ -658,6 +679,7 @@ export class AuthService {
     };
   }
 
+  // Rotasi refresh token + deteksi token bekas dipakai ulang
   async refresh(rawRefreshToken: string | undefined, res: Response) {
     if (!rawRefreshToken) {
       throw new UnauthorizedException('Refresh token tidak ditemukan.');
@@ -758,6 +780,7 @@ export class AuthService {
     return { user: this.toSafeUser(existing.user) };
   }
 
+  // Cabut semua token satu sesi login & bersihkan cookie
   async logout(rawRefreshToken: string | undefined, res: Response) {
     if (rawRefreshToken) {
       const tokenHash = this.hashToken(rawRefreshToken);
@@ -776,6 +799,7 @@ export class AuthService {
     return { message: 'Berhasil keluar.' };
   }
 
+  // Ambil data profil terbaru user aktif & cek status suspend
   async getMe(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },

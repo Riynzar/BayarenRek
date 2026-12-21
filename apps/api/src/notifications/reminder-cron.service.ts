@@ -11,12 +11,14 @@ import { NotificationsService } from './notifications.service';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
+// Format tanggal YYYY-MM-DD zona WIB (UTC+7) buat cek duplikat harian
 function formatJakartaDateKey(date: Date): string {
   // Format YYYY-MM-DD in Asia/Jakarta (UTC+7) so duplicate checks align with cron schedule.
   const shifted = new Date(date.getTime() + 7 * 60 * 60 * 1000);
   return shifted.toISOString().slice(0, 10);
 }
 
+// Service cron job pengingat utang santai setiap kelipatan 3 hari
 @Injectable()
 export class ReminderCronService {
   private readonly logger = new Logger(ReminderCronService.name);
@@ -26,11 +28,13 @@ export class ReminderCronService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
+  // Jadwal cron otomatis tiap jam 09:00 WIB untuk scan utang
   @Cron('0 9 * * *', { timeZone: 'Asia/Jakarta' })
   async handleDailyDebtReminders(): Promise<number> {
     return this.runDebtReminders(new Date());
   }
 
+  // Scan event OPEN, cek umur utang kelipatan 3 hari, & kirim pengingat
   /**
    * Scans OPEN events for unpaid debts whose age is a positive multiple of 3 days
    * (3, 6, 9, ...), skipping pairs with a PENDING_CONFIRMATION settlement and

@@ -25,6 +25,7 @@ export interface ScannedReceiptOutput {
   totalAmount: number;
 }
 
+// Panel upload, atur rotasi, dan scan struk otomatis (OCR)
 export function ReceiptScannerPanel({
   onScanned,
   onClose,
@@ -43,6 +44,7 @@ export function ReceiptScannerPanel({
 
   const totalRotationDeg = quarterTurns * 90 + fineTilt;
 
+  // Buat dan bersihkan URL pratinjau foto struk terpilih
   useEffect(() => {
     if (!selectedFile) {
       setPreviewUrl(null);
@@ -53,6 +55,7 @@ export function ReceiptScannerPanel({
     return () => URL.revokeObjectURL(url);
   }, [selectedFile]);
 
+  // Render rotasi foto lalu kirim ke endpoint OCR backend
   const scanMutation = useMutation({
     mutationFn: async (file: File) => {
       const prepared = await renderRotatedReceiptFile(file, totalRotationDeg);
@@ -84,11 +87,13 @@ export function ReceiptScannerPanel({
     },
   });
 
+  // Kembalikan sudut putar dan kemiringan struk ke 0 derajat
   const resetOrientation = () => {
     setQuarterTurns(0);
     setFineTilt(0);
   };
 
+  // Kompresi foto baru dari kamera/galeri lalu reset posisi
   const handleIncomingFile = async (
     rawFile: File | null,
     inputEl: HTMLInputElement,

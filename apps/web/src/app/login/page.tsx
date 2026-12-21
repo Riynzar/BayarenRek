@@ -18,6 +18,7 @@ import { AUTH_ME_QUERY_KEY } from '@/hooks/use-auth';
 import { ApiError, apiFetch, SafeUser } from '@/lib/api';
 import { sanitizeNextPath } from '@/lib/redirect';
 
+// Validasi form login (email/username dan password) dengan Zod
 const loginSchema = z.object({
   identifier: z
     .string()
@@ -29,6 +30,7 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
+// Konten utama halaman login dengan form dan maskot interaktif
 function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -48,6 +50,7 @@ function LoginPageContent() {
     defaultValues: { identifier: '', password: '' },
   });
 
+  // Kirim kredensial login ke API lalu simpan sesi user
   const loginMutation = useMutation({
     mutationFn: (values: LoginFormValues) =>
       apiFetch<{ user: SafeUser }>('/auth/login', {
@@ -67,6 +70,7 @@ function LoginPageContent() {
     },
   });
 
+  // Tentukan mood & ucapan maskot Oyen sesuai kondisi form login
   const hasError = Boolean(errors.identifier || errors.password || loginMutation.isError);
   let oyenMood: OyenMood = 'curious';
   let oyenSpeech = 'Masuk sek rek, Oyen jagain patunganmu!';
@@ -255,6 +259,7 @@ function LoginPageContent() {
   );
 }
 
+// Halaman masuk akun dibungkus Suspense untuk baca query ?next
 export default function LoginPage() {
   return (
     <Suspense

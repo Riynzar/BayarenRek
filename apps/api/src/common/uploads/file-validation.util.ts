@@ -7,6 +7,7 @@ import { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer
 
 export type UploadFolder = 'receipts' | 'proofs' | 'avatars';
 
+// Batas ukuran file upload (2MB) & whitelist format gambar
 export const MAX_UPLOAD_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
 
 const ALLOWED_MIME_TO_EXT: Record<string, string> = {
@@ -17,17 +18,20 @@ const ALLOWED_MIME_TO_EXT: Record<string, string> = {
 
 const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 
+// Ambil direktori root penyimpanan upload (env UPLOAD_DIR / default)
 export function getUploadRoot(): string {
   // Store uploads under apps/api/uploads (or override via UPLOAD_DIR env)
   return path.resolve(process.env.UPLOAD_DIR || path.join(process.cwd(), 'uploads'));
 }
 
+// Pastikan subfolder upload (receipts/proofs/avatars) sudah ada di disk
 export function ensureUploadFolder(folder: UploadFolder): string {
   const targetDir = path.join(getUploadRoot(), folder);
   fs.mkdirSync(targetDir, { recursive: true });
   return targetDir;
 }
 
+// Konfigurasi Multer: nama UUID acak, limit 2MB, & filter ekstensi
 /**
  * Builds Multer options for a given upload folder:
  * - Random UUID filename (never trusts client filename)
@@ -68,6 +72,7 @@ export function createImageUploadOptions(folder: UploadFolder): MulterOptions {
   };
 }
 
+// Deteksi tipe asli gambar (JPG/PNG/WEBP) dari 12 byte magic bytes
 /**
  * Inspects the first 12 bytes of a saved file to confirm its actual binary
  * signature matches an allowed image format (JPEG, PNG, or WEBP).
@@ -105,6 +110,7 @@ export function detectImageTypeFromBuffer(
   return null;
 }
 
+// Validasi magic bytes gambar biar file palsu langsung ditolak & dihapus
 /**
  * Validates magic bytes on disk and deletes the uploaded file immediately if
  * validation fails so invalid/spoofed payloads never linger on disk.
@@ -136,6 +142,7 @@ export function validateSavedImageOrDelete(
   }
 }
 
+// Resolusi path file upload yang aman anti directory traversal (../)
 export function resolveSafeUploadPath(relativePath: string): string | null {
   const root = getUploadRoot();
   const normalized = path.normalize(relativePath).replace(/^(\.\.(\/|\\|$))+/, '');
@@ -146,6 +153,7 @@ export function resolveSafeUploadPath(relativePath: string): string | null {
   return fullPath;
 }
 
+// Hapus file upload dari path relatif secara aman
 export function safeDeleteRelativeUpload(relativePath?: string | null): void {
   if (!relativePath) {
     return;
@@ -156,6 +164,7 @@ export function safeDeleteRelativeUpload(relativePath?: string | null): void {
   }
 }
 
+// Hapus file absolut di disk tanpa melempar error jika sudah hilang
 export function safeDeleteAbsoluteFile(filePath: string): void {
   try {
     if (fs.existsSync(filePath)) {
@@ -166,6 +175,7 @@ export function safeDeleteAbsoluteFile(filePath: string): void {
   }
 }
 
+// Tentukan header MIME Content-Type gambar dari ekstensi file
 export function getContentTypeFromPath(relativePath: string): string {
   const ext = path.extname(relativePath).toLowerCase();
   switch (ext) {

@@ -1,5 +1,6 @@
 // BayarenRek! Service Worker for Web Push Notifications
 
+// Tangkap push notification dari server lalu tampilkan notif browser
 self.addEventListener('push', (event) => {
   if (!event.data) return;
 
@@ -30,6 +31,7 @@ self.addEventListener('push', (event) => {
   );
 });
 
+// Buka atau fokuskan tab aplikasi saat notifikasi diklik
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl = (event.notification.data && event.notification.data.url) || '/notifications';

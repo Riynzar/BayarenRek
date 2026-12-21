@@ -18,6 +18,7 @@ import {
 } from '@/lib/api';
 import { getInitials } from '@/lib/format';
 
+// Validasi form edit nama dan username profil dengan Zod
 const profileSchema = z.object({
   name: z
     .string()
@@ -36,6 +37,7 @@ const profileSchema = z.object({
 
 type ProfileForm = z.infer<typeof profileSchema>;
 
+// Helper konversi VAPID public key Base64 ke Uint8Array untuk Web Push
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -47,6 +49,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
+// Halaman pengaturan profil, upload avatar, Web Push, dan logout
 export default function SettingsPage() {
   const { user, logout, isLoggingOut } = useAuth();
   const queryClient = useQueryClient();
@@ -62,12 +65,14 @@ export default function SettingsPage() {
     defaultValues: { name: '', username: '' },
   });
 
+  // Isi otomatis form profil dengan data user yang sedang login
   useEffect(() => {
     if (user) {
       reset({ name: user.name, username: user.username });
     }
   }, [user, reset]);
 
+  // Simpan perubahan nama dan username profil ke API
   const updateProfileMutation = useMutation({
     mutationFn: (values: ProfileForm) =>
       apiFetch<{ user: SafeUser }>('/users/me', {
@@ -85,6 +90,7 @@ export default function SettingsPage() {
     },
   });
 
+  // Unggah foto avatar baru dalam format multipart FormData
   const avatarMutation = useMutation({
     mutationFn: (file: File) => {
       const formData = new FormData();
@@ -105,6 +111,7 @@ export default function SettingsPage() {
     },
   });
 
+  // Handler aktivasi Web Push: minta izin browser, daftar SW, simpan ke API
   const handleEnablePush = async () => {
     if (
       typeof window === 'undefined' ||
@@ -168,6 +175,7 @@ export default function SettingsPage() {
     }
   };
 
+  // Handler nonaktifkan Web Push: unsubscribe browser & hapus dari API
   const handleDisablePush = async () => {
     setPushBusy(true);
     try {

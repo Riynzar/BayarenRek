@@ -9,6 +9,7 @@ import { GroupRole } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuthUser } from '../decorators/current-user.decorator';
 
+// Guard khusus admin grup buat kelola grup & anggota
 /**
  * Restricts group management routes (update/delete group, add/remove members)
  * to members with the ADMIN role.
@@ -17,6 +18,7 @@ import { AuthUser } from '../decorators/current-user.decorator';
 export class GroupAdminGuard implements CanActivate {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Cek apakah user login berstatus ADMIN di grup terkait
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
     const user = req.user as AuthUser | undefined;

@@ -24,8 +24,10 @@ import { getProtectedFileUrl } from '@/lib/api';
 import { getInitials } from '@/lib/format';
 import { consumeManualLogoutFlag, sanitizeNextPath } from '@/lib/redirect';
 
+// Event kustom untuk memicu aksi tombol + melayang di mobile
 export const FAB_ACTION_EVENT = 'bayarenrek:fab-action';
 
+// Daftar menu navigasi utama pengguna
 const NAV_LINKS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/groups', label: 'Grup', icon: Users },
@@ -33,6 +35,7 @@ const NAV_LINKS = [
   { href: '/friends', label: 'Teman', icon: UserPlus },
 ];
 
+// Kerangka layout halaman login: proteksi sesi, navbar desktop & mobile
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, isLoading, logout, isLoggingOut } = useAuth();
   const pathname = usePathname();
@@ -40,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const notifPreview = useUnreadNotificationsPreview(Boolean(user));
   const notificationBadgeCount = notifPreview.data?.unreadCount ?? 0;
 
+  // Redirect ke /login sambil simpan halaman tujuan jika belum login
   useEffect(() => {
     if (!isLoading && !user) {
       if (consumeManualLogoutFlag()) {
@@ -72,6 +76,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  // Cek apakah menu navigasi sedang aktif sesuai URL
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
 
@@ -85,6 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ? 'Tambah event baru'
       : 'Buat grup baru';
 
+  // Tangani klik tombol + melayang sesuai halaman yang dibuka
   const handleMobileFabClick = () => {
     if (isGroupsIndex || isGroupDetail || isEventDetail) {
       window.dispatchEvent(new CustomEvent(FAB_ACTION_EVENT));

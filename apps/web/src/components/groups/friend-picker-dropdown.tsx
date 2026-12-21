@@ -15,6 +15,7 @@ export interface FriendPickerOption {
   };
 }
 
+// Avatar mini teman dengan fallback inisial jika foto gagal muat
 function FriendAvatar({
   user,
   size = 'md',
@@ -49,6 +50,7 @@ function FriendAvatar({
   );
 }
 
+// Dropdown pencarian cepat untuk memasukkan teman ke dalam grup
 export function FriendPickerDropdown({
   friends,
   isPending,
@@ -78,6 +80,7 @@ export function FriendPickerDropdown({
     }
   }, [friends, selectedId]);
 
+  // Tutup dropdown saat klik di luar atau tekan tombol Escape
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: MouseEvent) => {
@@ -103,6 +106,7 @@ export function FriendPickerDropdown({
     };
   }, [open]);
 
+  // Saring daftar teman berdasarkan nama atau username yang diketik
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase().replace(/^@/, '');
     if (!q) return friends;

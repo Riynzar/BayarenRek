@@ -10,8 +10,10 @@ import {
   OyenMood,
 } from '@/components/mascot/oyen-mascot';
 
+// Halaman utama (landing page) BayarenRek! beserta fitur & maskot Oyen
 export default function HomePage() {
   const reducedMotion = useReducedMotion();
+  // State ekspresi dan dialog interaktif maskot Oyen saat hover
   const [heroMood, setHeroMood] = useState<OyenMood>('curious');
   const [heroSpeech, setHeroSpeech] = useState(
     'Halo rek! Aku Oyen, yuk catat patunganmu!',

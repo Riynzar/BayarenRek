@@ -6,6 +6,7 @@ export interface PendingSettlementRef {
   amount: number;
 }
 
+// Hitung batas maksimal nominal bayar dengan menyisihkan settlement pending
 /**
  * Computes the maximum Rupiah amount `fromUserId` can currently settle toward
  * `toUserId` inside an event while reserving all PENDING_CONFIRMATION amounts.
@@ -41,6 +42,7 @@ export function computeMaxPayableAmount(
   return Math.min(debtorRemaining, creditorRemaining);
 }
 
+// Validasi nominal potong utang lintas event biar nggak kelebihan
 /**
  * Validates that a proposed cross-event offset fits within BOTH:
  * - caller's remaining unreserved debt in sourceEventId, AND

@@ -3,6 +3,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 
+// Daftar ekspresi mood yang bisa ditampilkan maskot Oyen
 export type OyenMood =
   | 'curious'
   | 'derp'
@@ -15,6 +16,7 @@ export type OyenMood =
   | 'alert'
   | 'sleepy';
 
+// Kumpulan celotehan acak saat maskot Oyen dielus/diklik
 const PET_QUIPS = [
   'Meow~ talangi sek, tapi bayaren rek!',
   'Hehe, ojo lali dicatet ben gak lali!',
@@ -34,6 +36,7 @@ interface OyenMascotProps {
   bubblePosition?: 'top' | 'right' | 'bottom';
 }
 
+// Maskot kucing oren pixel interaktif dengan mata ikut kursor
 /**
  * Oyen: BayarenRek!'s goofy pixel-art orange tabby mascot.
  * Built on a crisp 28x28 pixel grid (`shapeRendering="crispEdges"`) with
@@ -65,6 +68,7 @@ export function OyenMascot({
     effectiveMood !== 'sleepy' &&
     effectiveMood !== 'celebrate';
 
+  // Gerakkan pupil mata Oyen mengikuti posisi kursor mouse
   // Smooth discrete pixel eye tracking following the user's cursor.
   useEffect(() => {
     if (!shouldTrack) {
@@ -94,6 +98,7 @@ export function OyenMascot({
     return () => window.removeEventListener('mousemove', handleMove);
   }, [shouldTrack]);
 
+  // Animasi kedip mata berkala biar Oyen terasa hidup
   // Occasional natural pixel blink.
   useEffect(() => {
     if (
@@ -112,6 +117,7 @@ export function OyenMascot({
     return () => window.clearInterval(interval);
   }, [reducedMotion, effectiveMood]);
 
+  // Reaksi loncat dan ganti dialog saat Oyen diklik/dielus
   const handlePet = () => {
     if (!interactive) return;
     setPetCount((c) => c + 1);
@@ -477,6 +483,7 @@ export function OyenMascot({
   );
 }
 
+// Ikon kepala Oyen ukuran mini untuk logo navbar
 /**
  * Compact 28px pixel-art Oyen head badge for navbar branding and inline icons.
  */

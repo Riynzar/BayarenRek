@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuthUser } from '../decorators/current-user.decorator';
 
+// Guard cek keanggotaan grup (dukung param :groupId atau :eventId)
 /**
  * Verifies the authenticated caller belongs to the target group.
  * Supports routes with either :groupId or :eventId path params.
@@ -16,6 +17,7 @@ import { AuthUser } from '../decorators/current-user.decorator';
 export class GroupMemberGuard implements CanActivate {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Verifikasi user tercatat sebagai anggota grup atau event terkait
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest();
     const user = req.user as AuthUser | undefined;

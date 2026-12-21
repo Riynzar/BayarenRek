@@ -48,6 +48,7 @@ export class SettlementsService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
+  // Muat anggota, saldo bersih, dan pelunasan tertunda pada suatu event
   private async loadEventNetAndPending(eventId: string) {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
@@ -113,6 +114,7 @@ export class SettlementsService {
     return { event, memberIds, netByUser, pending };
   }
 
+  // Buat pengajuan pelunasan TRANSFER dengan validasi batas utang dan bukti
   async createTransfer(
     eventId: string,
     callerId: string,
@@ -188,6 +190,7 @@ export class SettlementsService {
     }
   }
 
+  // Buat transaksi OFFSET berpasangan secara atomik untuk dua event
   async createOffset(callerId: string, dto: CreateOffsetSettlementDto) {
     if (dto.sourceEventId === dto.targetEventId) {
       throw new BadRequestException(
@@ -289,6 +292,7 @@ export class SettlementsService {
     return result;
   }
 
+  // Validasi status pending dan pihak yang berhak merespons pelunasan
   private assertCanRespondToSettlement(
     settlement: {
       method: SettlementMethod;
@@ -324,6 +328,7 @@ export class SettlementsService {
     }
   }
 
+  // Konfirmasi pelunasan (dan pasangan OFFSET) lalu evaluasi status event
   async confirmSettlement(settlementId: string, callerId: string) {
     const settlement = await this.prisma.settlement.findUnique({
       where: { id: settlementId },
@@ -410,6 +415,7 @@ export class SettlementsService {
     return updated;
   }
 
+  // Tolak pelunasan (dan pasangan OFFSET) lalu kirim notifikasi ke pengaju
   async rejectSettlement(settlementId: string, callerId: string) {
     const settlement = await this.prisma.settlement.findUnique({
       where: { id: settlementId },
@@ -464,6 +470,7 @@ export class SettlementsService {
     return result;
   }
 
+  // Batalkan pelunasan tertunda beserta pasangan OFFSET dan file buktinya
   async cancelSettlement(settlementId: string, callerId: string) {
     const settlement = await this.prisma.settlement.findUnique({
       where: { id: settlementId },

@@ -28,6 +28,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export class FilesController {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Validasi path lokal lalu stream file gambar ke response
   protected streamRelativeFile(relativePath: string, res: Response): void {
     const fullPath = resolveSafeUploadPath(relativePath);
     if (!fullPath || !fs.existsSync(fullPath)) {
@@ -38,6 +39,7 @@ export class FilesController {
     fs.createReadStream(fullPath).pipe(res);
   }
 
+  // Stream foto avatar pengguna untuk request terautentikasi
   @Get('avatars/:id')
   @ApiOperation({ summary: 'Stream a user avatar image (JWT required)' })
   async getAvatar(@Param('id') userId: string, @Res() res: Response) {
@@ -51,6 +53,7 @@ export class FilesController {
     this.streamRelativeFile(user.avatarPath, res);
   }
 
+  // Stream gambar struk khusus anggota grup
   @Get('receipts/:expenseId')
   @ApiOperation({
     summary: 'Stream an expense receipt image (JWT + group membership required)',
@@ -83,6 +86,7 @@ export class FilesController {
     this.streamRelativeFile(expense.receiptPath, res);
   }
 
+  // Stream bukti transfer pelunasan khusus anggota grup
   @Get('proofs/:settlementId')
   @ApiOperation({
     summary:

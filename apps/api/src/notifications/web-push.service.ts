@@ -10,6 +10,7 @@ export interface PushPayload {
   url: string;
 }
 
+// Service kirim notifikasi browser Web Push pakai kunci VAPID
 /**
  * Env-driven Web Push dispatcher using VAPID keys.
  * Automatically removes stale subscriptions that return HTTP 404 or 410.
@@ -19,6 +20,7 @@ export class WebPushService {
   private readonly logger = new Logger(WebPushService.name);
   private readonly configured: boolean;
 
+  // Load dan pasang konfigurasi kunci VAPID Web Push dari env
   constructor(
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
@@ -54,6 +56,7 @@ export class WebPushService {
     }
   }
 
+  // Kirim Web Push ke browser user & bersihkan subscription basi (404/410)
   async sendToUser(
     userId: string,
     subscription: unknown,

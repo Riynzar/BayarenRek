@@ -9,6 +9,7 @@ export interface SendMailInput {
   html?: string;
 }
 
+// Service API ke SMTP via Nodemailer buat kirim email best-effort
 /**
  * Purely env-driven Nodemailer wrapper (Mailpit locally, STARTTLS/SMTPS in prod).
  * Why best-effort: Email transport errors must never abort or fail core money mutations.
@@ -19,6 +20,7 @@ export class MailService {
   private readonly transporter: Transporter | null;
   private readonly fromAddress: string;
 
+  // Inisialisasi transporter SMTP dari variabel env (Mailpit / SMTP prod)
   constructor(private readonly configService: ConfigService) {
     const host = this.configService.get<string>('SMTP_HOST');
     const port = Number(this.configService.get<string>('SMTP_PORT') || 1025);
@@ -41,6 +43,7 @@ export class MailService {
     });
   }
 
+  // API ke SMTP untuk kirim email tanpa gagalkan transaksi utama
   async sendMail(input: SendMailInput): Promise<boolean> {
     if (!this.transporter) {
       return false;

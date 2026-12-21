@@ -60,6 +60,7 @@ interface IncomingGroupInvitation {
   };
 }
 
+// Validasi form buat grup baru dengan Zod
 const createGroupSchema = z.object({
   name: z
     .string()
@@ -75,6 +76,7 @@ const createGroupSchema = z.object({
 
 type CreateGroupForm = z.infer<typeof createGroupSchema>;
 
+// Konten halaman daftar grup, undangan masuk, dan form buat grup
 function GroupsContent() {
   const { user } = useAuth();
   const router = useRouter();
@@ -109,6 +111,7 @@ function GroupsContent() {
     };
   }, []);
 
+  // Buka form buat grup lalu scroll & sorot input nama grup
   const openAndScrollToCreateGroup = useCallback(() => {
     setShowCreate(true);
     setHighlightCreateForm(true);
@@ -121,6 +124,7 @@ function GroupsContent() {
     scrollToFormAndFocus(() => createGroupAnchorRef.current, 'group-name', 92);
   }, []);
 
+  // Tutup form buat grup dan bersihkan error validasi
   const closeCreateGroup = useCallback(() => {
     setShowCreate(false);
     clearErrors();
@@ -129,6 +133,7 @@ function GroupsContent() {
     }
   }, [clearErrors, router, searchParams]);
 
+  // Tangani parameter URL ?create=1 dan ?tab=invitations otomatis
   useEffect(() => {
     if (searchParams.get('create') === '1') {
       openAndScrollToCreateGroup();
@@ -142,6 +147,7 @@ function GroupsContent() {
     }
   }, [searchParams, openAndScrollToCreateGroup, router]);
 
+  // Dengarkan klik tombol FAB (+) untuk membuka form buat grup
   useEffect(() => {
     const onFabAction = () => {
       openAndScrollToCreateGroup();
@@ -150,6 +156,7 @@ function GroupsContent() {
     return () => window.removeEventListener(FAB_ACTION_EVENT, onFabAction);
   }, [openAndScrollToCreateGroup]);
 
+  // Tutup form buat grup saat pengguna menekan tombol Escape
   useEffect(() => {
     if (!showCreate) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -161,6 +168,7 @@ function GroupsContent() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [showCreate, closeCreateGroup]);
 
+  // Query daftar grup milik user beserta pencarian & paginasi
   const groupsQuery = useQuery({
     queryKey: ['groups', q, page],
     enabled: Boolean(user),
@@ -178,6 +186,7 @@ function GroupsContent() {
     },
   });
 
+  // Query daftar undangan masuk grup yang menunggu persetujuan
   const invitationsQuery = useQuery({
     queryKey: ['group-invitations'],
     enabled: Boolean(user),
@@ -185,6 +194,7 @@ function GroupsContent() {
       apiFetch<{ data: IncomingGroupInvitation[] }>('/groups/invitations'),
   });
 
+  // Terima undangan masuk grup dan langsung gabung ke grup
   const acceptInviteMutation = useMutation({
     mutationFn: (invitationId: string) =>
       apiFetch<{ message: string; group: { id: string; name: string } }>(
@@ -204,6 +214,7 @@ function GroupsContent() {
     },
   });
 
+  // Tolak undangan masuk grup dari pengguna lain
   const rejectInviteMutation = useMutation({
     mutationFn: (invitationId: string) =>
       apiFetch<{ message: string }>(
@@ -226,6 +237,7 @@ function GroupsContent() {
   const showInvitesBanner =
     pendingInvitations.length > 0 || searchParams.get('tab') === 'invitations';
 
+  // Kirim data grup baru ke API lalu refresh daftar grup
   const createMutation = useMutation({
     mutationFn: (values: CreateGroupForm) =>
       apiFetch('/groups', {
@@ -565,6 +577,7 @@ function GroupsContent() {
   );
 }
 
+// Halaman daftar grup dibungkus Suspense untuk baca parameter URL
 export default function GroupsPage() {
   return (
     <Suspense

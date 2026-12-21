@@ -2,6 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Pengaturan warna latar, teks dasar, dan fokus keyboard */
 @layer base {
   html {
     background-color: #FAF9F6;
@@ -19,11 +20,14 @@
   }
 }
 
+/* Style tombol & kartu utama UI (Soft Neubrutalism) */
 @layer components {
+  /* Kartu utama dengan border tebal dan bayangan tajam */
   .brutal-card {
     @apply bg-white border-2 border-ink rounded-2xl shadow-brutal;
   }
 
+  /* Tombol bergaya Neubrutalism dengan efek tekan */
   .brutal-btn {
     @apply inline-flex items-center justify-center gap-2 font-bold border-2 border-ink rounded-xl shadow-brutal transition-transform duration-100 select-none cursor-pointer;
   }
@@ -40,19 +44,23 @@
     @apply opacity-60 cursor-not-allowed;
   }
 
+  /* Input form dengan border tebal dan ring fokus kuning */
   .brutal-input {
     @apply w-full bg-white border-2 border-ink rounded-xl px-3.5 py-2.5 text-ink placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-butter;
   }
 
+  /* Lencana status kecil bergaya pil */
   .brutal-badge {
     @apply inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-extrabold border-[1.5px] border-ink rounded-full shadow-brutal-sm;
   }
 
+  /* Angka nominal pakai lebar tetap biar rapi sejajar */
   .rupiah {
     font-variant-numeric: tabular-nums;
   }
 }
 
+/* Matikan animasi otomatis untuk pengguna reduced motion */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -32,9 +32,11 @@ interface DashboardDebtsSummary {
   pendingIncoming: unknown[];
 }
 
+// Halaman dashboard ringkasan utang, undangan grup, dan daftar grup aktif
 export default function DashboardPage() {
   const { user } = useAuth();
 
+  // Ambil 6 grup terbaru milik user untuk ditampilkan di dashboard
   const groupsQuery = useQuery({
     queryKey: ['groups', 'dashboard'],
     enabled: Boolean(user),
@@ -42,12 +44,14 @@ export default function DashboardPage() {
       apiFetch<PaginatedResponse<GroupSummary>>('/groups?page=1&limit=6'),
   });
 
+  // Ambil ringkasan total utang, piutang, dan konfirmasi tertunda
   const debtsQuery = useQuery({
     queryKey: ['debts'],
     enabled: Boolean(user),
     queryFn: () => apiFetch<DashboardDebtsSummary>('/debts'),
   });
 
+  // Cek jumlah undangan masuk grup yang belum dikonfirmasi
   const groupInvitationsQuery = useQuery({
     queryKey: ['group-invitations'],
     enabled: Boolean(user),
@@ -55,6 +59,7 @@ export default function DashboardPage() {
   });
   const pendingGroupInviteCount = groupInvitationsQuery.data?.data.length ?? 0;
 
+  // Tentukan mood & ucapan Oyen berdasarkan kondisi utang user
   const totalIOwe = debtsQuery.data?.summary.totalIOwe ?? 0;
   const totalOwedToMe = debtsQuery.data?.summary.totalOwedToMe ?? 0;
   const dashboardMood =

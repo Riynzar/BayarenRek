@@ -16,6 +16,7 @@ export interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
+// Dialog konfirmasi aksi penting dengan focus trap dan tombol aman
 /**
  * Accessible Neo-Brutalist confirmation dialog following WAI-ARIA APG alertdialog
  * and NN/g destructive-action best practices:
@@ -40,6 +41,7 @@ export function ConfirmDialog({
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  // Kunci scroll body, atur fokus awal ke Batal, dan tangkap Escape/Tab
   useEffect(() => {
     if (!open) {
       return;

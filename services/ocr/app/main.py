@@ -11,6 +11,7 @@ from PIL import Image, UnidentifiedImageError
 from app.parser import normalize_cord_output
 from app.preprocess import preprocess_receipt_image
 
+# Konfigurasi env microservice OCR (mode mock, nama model Donut, max dimensi)
 OCR_MOCK = os.getenv("OCR_MOCK", "true").lower() == "true"
 MODEL_NAME = os.getenv(
     "OCR_MODEL_NAME", "naver-clova-ix/donut-base-finetuned-cord-v2"
@@ -24,6 +25,7 @@ _processor: Optional[Any] = None
 _model: Optional[Any] = None
 
 
+# Muat model AI Donut CORD-v2 & processor ke CPU saat startup
 def _load_donut_model() -> None:
     global _processor, _model
     if OCR_MOCK:
@@ -37,6 +39,7 @@ def _load_donut_model() -> None:
     _model.eval()
 
 
+# Jalankan inferensi Donut pada 1 orientasi gambar lalu parse ke JSON
 def _infer_single_orientation(image: Image.Image) -> Dict[str, Any]:
     import torch
 
@@ -70,6 +73,7 @@ def _infer_single_orientation(image: Image.Image) -> Dict[str, Any]:
     return normalize_cord_output(parsed)
 
 
+# Beri skor kelengkapan hasil OCR buat pilih rotasi struk terbaik
 def _score_ocr_result(res: Dict[str, Any]) -> int:
     items = res.get("items", [])
     priced = sum(1 for it in items if it.get("price", 0) > 0)
@@ -77,6 +81,7 @@ def _score_ocr_result(res: Dict[str, Any]) -> int:
     return priced * 3 + len(items) + total_bonus
 
 
+# Preprocess struk & jalankan OCR (auto-retry rotasi jika hasil minim)
 def _run_donut_inference(image: Image.Image) -> Dict[str, Any]:
     processed, _applied_deg = preprocess_receipt_image(image, max_dim=MAX_IMAGE_DIM)
     best = _infer_single_orientation(processed)
@@ -101,6 +106,7 @@ def _run_donut_inference(image: Image.Image) -> Dict[str, Any]:
     return best
 
 
+# Lifecycle startup FastAPI buat pre-load model Donut ke memori
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     if not OCR_MOCK:
@@ -108,6 +114,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+# Inisialisasi aplikasi server FastAPI untuk layanan OCR struk
 app = FastAPI(
     title="BayarenRek! Receipt OCR Service",
     version="1.0.0",
@@ -115,6 +122,7 @@ app = FastAPI(
 )
 
 
+# Endpoint GET /health buat cek kesiapan layanan & model OCR
 @app.get("/health")
 def health():
     return {
@@ -125,6 +133,7 @@ def health():
     }
 
 
+# Endpoint POST /scan terima foto struk, validasi gambar, & scan OCR
 @app.post("/scan")
 async def scan_receipt(file: UploadFile = File(...)):
     raw_bytes = await file.read()

@@ -26,11 +26,13 @@ import { RegisterDto } from './dto/register.dto';
 import { RequestRegisterOtpDto } from './dto/request-register-otp.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
+// Controller endpoint autentikasi (daftar, login, OTP, refresh, logout)
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  // Kirim kode OTP 6 digit ke email buat verifikasi daftar
   @Post('register/request-otp')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -41,6 +43,7 @@ export class AuthController {
     return this.authService.requestRegisterOtp(dto);
   }
 
+  // Verifikasi OTP, buat akun baru, & pasang cookie login
   @Post('register')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({
@@ -53,6 +56,7 @@ export class AuthController {
     return this.authService.register(dto, res);
   }
 
+  // Login pakai email/username dan password lalu set cookie
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
@@ -61,6 +65,7 @@ export class AuthController {
     return this.authService.login(dto, res);
   }
 
+  // Kirim OTP 6 digit ke email buat reset password lupa
   @Post('forgot-password/request-otp')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -71,6 +76,7 @@ export class AuthController {
     return this.authService.requestPasswordResetOtp(dto);
   }
 
+  // Verifikasi OTP reset, ganti password baru, & cabut sesi lama
   @Post('forgot-password/reset')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
@@ -81,6 +87,7 @@ export class AuthController {
     return this.authService.resetPassword(dto);
   }
 
+  // Rotasi refresh token dan terbitkan access_token cookie baru
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 40, ttl: 60_000 } })
@@ -93,6 +100,7 @@ export class AuthController {
     return this.authService.refresh(rawRefreshToken, res);
   }
 
+  // Cabut keluarga refresh token & hapus cookie login
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Revoke refresh token family and clear auth cookies' })
@@ -104,6 +112,7 @@ export class AuthController {
     return this.authService.logout(rawRefreshToken, res);
   }
 
+  // Ambil profil user yang lagi login dari cookie JWT
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiCookieAuth('access_token')

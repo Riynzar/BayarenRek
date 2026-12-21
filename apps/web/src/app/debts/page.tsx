@@ -82,6 +82,7 @@ interface DebtsResponse {
   pendingOutgoing: PendingSettlementItem[];
 }
 
+// Halaman utang saya: ringkasan lintas grup, bayar transfer, dan offset
 export default function DebtsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -122,6 +123,7 @@ export default function DebtsPage() {
     };
   }, []);
 
+  // Tutup panel bayar transfer atau offset saat menekan Escape
   useEffect(() => {
     if (!transferTarget && !offsetPerson) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -134,6 +136,7 @@ export default function DebtsPage() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [transferTarget, offsetPerson]);
 
+  // Helper sorot singkat panel form transfer atau offset saat dibuka
   const flashPanel = (panel: 'transfer' | 'offset') => {
     setHighlightPanel(panel);
     if (highlightTimerRef.current !== null) {
@@ -144,12 +147,14 @@ export default function DebtsPage() {
     }, 950);
   };
 
+  // Query rekap utang-piutang lintas grup beserta konfirmasi tertunda
   const debtsQuery = useQuery({
     queryKey: ['debts'],
     enabled: Boolean(user),
     queryFn: () => apiFetch<DebtsResponse>('/debts'),
   });
 
+  // Refresh cache utang, saldo event, dan daftar event setelah transaksi
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ['debts'] });
     queryClient.invalidateQueries({ queryKey: ['event-balances'] });
@@ -157,6 +162,7 @@ export default function DebtsPage() {
     queryClient.invalidateQueries({ queryKey: ['group-events'] });
   };
 
+  // Kirim pengajuan bayar transfer beserta unggah foto bukti opsional
   const transferMutation = useMutation({
     mutationFn: () => {
       if (!transferTarget) throw new Error('Target tidak dipilih');
@@ -191,6 +197,7 @@ export default function DebtsPage() {
     },
   });
 
+  // Ajukan potong utang silang (OFFSET) antar dua event berbeda
   const offsetMutation = useMutation({
     mutationFn: () => {
       if (!offsetPerson) throw new Error('Lawan transaksi belum dipilih');
@@ -220,6 +227,7 @@ export default function DebtsPage() {
     },
   });
 
+  // Konfirmasi pembayaran atau offset masuk sebagai LUNAS
   const confirmMutation = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/settlements/${id}/confirm`, { method: 'PATCH' }),
@@ -233,6 +241,7 @@ export default function DebtsPage() {
     },
   });
 
+  // Tolak pengajuan pelunasan atau offset dari teman
   const rejectMutation = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/settlements/${id}/reject`, { method: 'PATCH' }),
@@ -245,6 +254,7 @@ export default function DebtsPage() {
     },
   });
 
+  // Batalkan pengajuan pelunasan yang masih menunggu konfirmasi
   const cancelMutation = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/settlements/${id}/cancel`, { method: 'PATCH' }),
@@ -257,6 +267,7 @@ export default function DebtsPage() {
     },
   });
 
+  // Siapkan pasangan event & nominal maksimal lalu buka form offset
   const openOffsetModal = (person: PersonDebt) => {
     if (offsetPerson?.user.id === person.user.id) {
       setOffsetPerson(null);

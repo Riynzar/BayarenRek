@@ -19,6 +19,7 @@ export class FriendsService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
+  // Ambil daftar teman atau undangan pertemanan dengan paginasi
   async listFriends(callerId: string, query: ListFriendsQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
@@ -128,6 +129,7 @@ export class FriendsService {
     };
   }
 
+  // Kirim ajakan berteman (auto-accept jika ada undangan balik)
   async sendRequest(callerId: string, dto: CreateFriendRequestDto) {
     let targetUser: { id: string; name: string; username: string } | null = null;
 
@@ -247,6 +249,7 @@ export class FriendsService {
     return { friendship, autoAccepted: false };
   }
 
+  // Setujui permintaan pertemanan masuk lalu kirim notifikasi
   async acceptRequest(callerId: string, friendshipId: string) {
     const friendship = await this.prisma.friendship.findUnique({
       where: { id: friendshipId },
@@ -282,6 +285,7 @@ export class FriendsService {
     return { friendship: updated };
   }
 
+  // Tolak permintaan pertemanan masuk milik pengguna
   async rejectRequest(callerId: string, friendshipId: string) {
     const friendship = await this.prisma.friendship.findUnique({
       where: { id: friendshipId },
@@ -305,6 +309,7 @@ export class FriendsService {
     return { friendship: updated };
   }
 
+  // Hapus relasi pertemanan atau batalkan permintaan tertunda
   async removeFriend(callerId: string, friendshipId: string) {
     const friendship = await this.prisma.friendship.findUnique({
       where: { id: friendshipId },

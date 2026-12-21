@@ -32,6 +32,7 @@ export interface PersonDebtSummary {
 export class DebtsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Agregasi utang-piutang per orang lintas event beserta peluang offset
   async getMyDebts(callerId: string) {
     const events = await this.prisma.event.findMany({
       where: {
@@ -96,6 +97,7 @@ export class DebtsService {
     const pendingOutgoing: Array<Record<string, unknown>> = [];
     const seenOffsetPairs = new Set<string>();
 
+    // Helper inisialisasi ringkasan utang-piutang per orang
     const ensurePerson = (u: BalanceUserInfo): PersonDebtSummary => {
       let entry = personMap.get(u.id);
       if (!entry) {

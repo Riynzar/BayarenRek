@@ -29,6 +29,7 @@ interface RequestResetResponse {
   cooldownSeconds: number;
 }
 
+// Konten lupa password 2 langkah (cari akun & atur password baru)
 function ForgotPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -53,6 +54,7 @@ function ForgotPasswordContent() {
     'none' | 'identifier' | 'otp' | 'password'
   >('none');
 
+  // Hitung mundur jeda waktu sebelum kirim ulang kode reset
   useEffect(() => {
     if (cooldown <= 0) {
       return;
@@ -63,6 +65,7 @@ function ForgotPasswordContent() {
     return () => window.clearInterval(timer);
   }, [cooldown]);
 
+  // Kirim permintaan kode OTP reset password ke email terdaftar
   const requestOtpMutation = useMutation({
     mutationFn: (ident: string) =>
       apiFetch<RequestResetResponse>('/auth/forgot-password/request-otp', {
@@ -89,6 +92,7 @@ function ForgotPasswordContent() {
     },
   });
 
+  // Simpan password baru ke API setelah kode OTP valid
   const resetPasswordMutation = useMutation({
     mutationFn: () =>
       apiFetch<{ message: string }>('/auth/forgot-password/reset', {
@@ -111,6 +115,7 @@ function ForgotPasswordContent() {
     },
   });
 
+  // Handler langkah 1: validasi email/username lalu kirim kode reset
   const handleRequestSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const cleaned = identifier.trim();
@@ -122,6 +127,7 @@ function ForgotPasswordContent() {
     requestOtpMutation.mutate(cleaned);
   };
 
+  // Handler langkah 2: validasi OTP & kecocokan password baru
   const handleResetSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const digits = otpCode.replace(/\D/g, '');
@@ -143,6 +149,7 @@ function ForgotPasswordContent() {
     resetPasswordMutation.mutate();
   };
 
+  // Atur ekspresi maskot Oyen mengikuti state input & visibilitas password
   const isPasswordVisible = showNewPassword || showConfirmPassword;
   let oyenMood: OyenMood = 'curious';
   let oyenSpeech = 'Lupa password? Tenang rek, Oyen bantu reset!';
@@ -471,6 +478,7 @@ function ForgotPasswordContent() {
   );
 }
 
+// Halaman lupa password dibungkus Suspense untuk baca parameter ?next
 export default function ForgotPasswordPage() {
   return (
     <Suspense

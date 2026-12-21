@@ -23,6 +23,7 @@ export interface NotifyUserParams {
   ctaLabel?: string;
 }
 
+// Service pusat pengiriman notifikasi 3 kanal (in-app, Web Push, email)
 @Injectable()
 export class NotificationsService {
   constructor(
@@ -32,6 +33,7 @@ export class NotificationsService {
     private readonly configService: ConfigService,
   ) {}
 
+  // Gabungkan WEB_ORIGIN + path relatif jadi link lengkap untuk email
   private buildAbsoluteWebUrl(linkUrl: string): string {
     const rawOrigin =
       this.configService.get<string>('WEB_ORIGIN') || 'http://localhost:3000';
@@ -40,6 +42,7 @@ export class NotificationsService {
     return `${baseOrigin}${normalizedPath}`;
   }
 
+  // Tentukan teks tombol CTA email sesuai kategori notifikasi
   private getDefaultCtaLabel(type: NotificationType): string {
     switch (type) {
       case NotificationType.FRIEND:
@@ -57,6 +60,7 @@ export class NotificationsService {
     }
   }
 
+  // Escape karakter HTML biar konten dinamis aman di template email
   private escapeHtml(raw: string): string {
     return raw
       .replace(/&/g, '&amp;')
@@ -66,6 +70,7 @@ export class NotificationsService {
       .replace(/'/g, '&#39;');
   }
 
+  // Kirim notifikasi ke DB in-app, Web Push, & email (best-effort)
   /**
    * Dispatches a notification across all 3 channels:
    * 1. Persists in-app Notification row
@@ -168,6 +173,7 @@ export class NotificationsService {
     }
   }
 
+  // Ambil list notifikasi terpaginasi beserta jumlah unread badge
   async listNotifications(userId: string, query: ListNotificationsQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
@@ -198,6 +204,7 @@ export class NotificationsService {
     };
   }
 
+  // Tandai satu notifikasi terbaca setelah cek kepemilikan user
   async markRead(userId: string, notificationId: string) {
     const existing = await this.prisma.notification.findUnique({
       where: { id: notificationId },
@@ -218,6 +225,7 @@ export class NotificationsService {
     return { notification: updated };
   }
 
+  // Tandai seluruh notifikasi belum terbaca milik user sekaligus
   async markAllRead(userId: string) {
     const result = await this.prisma.notification.updateMany({
       where: { userId, isRead: false },
@@ -226,6 +234,7 @@ export class NotificationsService {
     return { updatedCount: result.count };
   }
 
+  // Simpan payload subscription Web Push browser ke profil user
   async savePushSubscription(userId: string, dto: SavePushSubscriptionDto) {
     await this.prisma.user.update({
       where: { id: userId },
@@ -242,6 +251,7 @@ export class NotificationsService {
     return { subscribed: true };
   }
 
+  // Kosongkan data subscription Web Push saat user unsubscribe
   async deletePushSubscription(userId: string) {
     await this.prisma.user.update({
       where: { id: userId },

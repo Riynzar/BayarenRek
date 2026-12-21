@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
+// DTO query parameter paginasi standar (page & limit max 50)
 export class PaginationQueryDto {
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @IsOptional()
@@ -33,6 +34,7 @@ export interface PaginatedResponse<T> {
   meta: PaginationMeta;
 }
 
+// Bangun objek metadata paginasi (totalPages, hasNextPage, hasPrevPage)
 export function buildPaginationMeta(
   page: number,
   limit: number,

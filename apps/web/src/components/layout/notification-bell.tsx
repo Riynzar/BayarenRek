@@ -23,6 +23,7 @@ export interface NotificationsListResponse
   unreadCount: number;
 }
 
+// Hook polling 5 notifikasi terbaru & jumlah belum dibaca tiap 30 detik
 export function useUnreadNotificationsPreview(enabled = true) {
   return useQuery({
     queryKey: ['notifications', 'preview'],
@@ -33,6 +34,7 @@ export function useUnreadNotificationsPreview(enabled = true) {
   });
 }
 
+// Tombol lonceng + popover daftar notifikasi di navbar desktop
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -42,6 +44,7 @@ export function NotificationBell() {
   const previewQuery = useUnreadNotificationsPreview(true);
   const unreadCount = previewQuery.data?.unreadCount ?? 0;
 
+  // Tutup popover notifikasi saat klik di luar atau tekan Escape
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
       if (
@@ -62,6 +65,7 @@ export function NotificationBell() {
     };
   }, []);
 
+  // Tandai satu notifikasi sebagai sudah dibaca
   const markReadMutation = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/notifications/${id}/read`, { method: 'PATCH' }),
@@ -70,6 +74,7 @@ export function NotificationBell() {
     },
   });
 
+  // Tandai seluruh notifikasi sekaligus sebagai sudah dibaca
   const markAllMutation = useMutation({
     mutationFn: () =>
       apiFetch('/notifications/read-all', { method: 'PATCH' }),

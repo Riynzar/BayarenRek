@@ -1,7 +1,9 @@
+// Base URL backend API dari environment variable
 export const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'
 ).replace(/\/$/, '');
 
+// Class error standar untuk menampung status dan pesan API
 export class ApiError extends Error {
   statusCode: number;
   error: string;
@@ -41,6 +43,7 @@ export interface PaginatedResponse<T> {
   meta: PaginationMeta;
 }
 
+// Penanda proses refresh token agar tidak bentrok saat paralel
 /**
  * Single in-flight refresh promise.
  * Why: When multiple React Query requests get 401 simultaneously, firing parallel
@@ -49,6 +52,7 @@ export interface PaginatedResponse<T> {
  */
 let activeRefreshPromise: Promise<boolean> | null = null;
 
+// Minta akses token baru lewat cookie refresh sekali jalan
 async function tryRefreshSession(): Promise<boolean> {
   if (!activeRefreshPromise) {
     activeRefreshPromise = fetch(`${API_URL}/auth/refresh`, {
@@ -64,6 +68,7 @@ async function tryRefreshSession(): Promise<boolean> {
   return activeRefreshPromise;
 }
 
+// Fetch API + auto refresh token sekali jalan saat 401
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
@@ -123,6 +128,7 @@ export async function apiFetch<T>(
   return payload as T;
 }
 
+// Buat URL file terproteksi (avatar, nota, bukti bayar)
 export function getProtectedFileUrl(
   kind: 'avatars' | 'receipts' | 'proofs',
   id: string,

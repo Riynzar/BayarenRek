@@ -2,6 +2,7 @@ import re
 from typing import Any, Dict, List
 
 
+# Konversi teks harga struk (Rp, titik, koma, sen) jadi integer Rupiah
 def parse_rupiah_int(raw: Any) -> int:
     """
     Converts Indonesian and generic receipt price strings into integer Rupiah.
@@ -33,6 +34,7 @@ def parse_rupiah_int(raw: Any) -> int:
     return int(digits) if digits else 0
 
 
+# Ekstrak angka kuantitas item dari teks OCR (minimal 1)
 def parse_quantity(raw: Any) -> int:
     if isinstance(raw, int):
         return max(1, raw)
@@ -44,6 +46,7 @@ def parse_quantity(raw: Any) -> int:
     return max(1, int(match.group(0)))
 
 
+# Ekstrak satu baris item menu (termasuk prefix '2x' & sub-item nested)
 def _extract_menu_entry(entry: Dict[str, Any]) -> List[Dict[str, Any]]:
     extracted: List[Dict[str, Any]] = []
     name = str(entry.get("nm", "")).strip()
@@ -92,6 +95,7 @@ def _extract_menu_entry(entry: Dict[str, Any]) -> List[Dict[str, Any]]:
     return extracted
 
 
+# Normalisasi output mentah Donut CORD-v2 ke format JSON BayarenRek!
 def normalize_cord_output(cord_data: Any) -> Dict[str, Any]:
     """
     Normalizes Donut CORD-v2 token2json output into BayarenRek!'s contract:

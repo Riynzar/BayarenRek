@@ -25,6 +25,7 @@ export class EventsService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
+  // Ambil daftar event grup dengan filter status, tanggal, dan cari
   async listGroupEvents(groupId: string, query: ListEventsQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
@@ -101,6 +102,7 @@ export class EventsService {
     };
   }
 
+  // Buat event baru dan kirim notifikasi ke anggota grup
   async createEvent(groupId: string, callerId: string, dto: CreateEventDto) {
     const event = await this.prisma.event.create({
       data: {
@@ -159,6 +161,7 @@ export class EventsService {
     };
   }
 
+  // Ambil detail event, anggota grup, dan total pengeluaran
   async getEvent(eventId: string, callerId: string) {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
@@ -223,6 +226,7 @@ export class EventsService {
     };
   }
 
+  // Ubah detail event setelah validasi hak akses pembuat/admin
   async updateEvent(eventId: string, callerId: string, dto: UpdateEventDto) {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
@@ -256,6 +260,7 @@ export class EventsService {
     return { event: updated };
   }
 
+  // Hapus event setelah memastikan hak akses dan semua saldo lunas
   async deleteEvent(eventId: string, callerId: string) {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
@@ -309,6 +314,7 @@ export class EventsService {
     }
 
     const netByUser = new Map<string, number>();
+    // Helper akumulasi saldo bersih per pengguna
     const addNet = (uid: string, delta: number) => {
       netByUser.set(uid, (netByUser.get(uid) ?? 0) + delta);
     };

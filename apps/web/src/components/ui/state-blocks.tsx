@@ -5,6 +5,7 @@ import { ReactNode } from 'react';
 import { OyenMascot, OyenMood } from '@/components/mascot/oyen-mascot';
 import { PaginationMeta } from '@/lib/api';
 
+// Kartu kerangka animasi (skeleton) saat data masih dimuat
 export function LoadingCards({ count = 3 }: { count?: number }) {
   return (
     <div className="space-y-3" role="status" aria-label="Memuat data">
@@ -24,6 +25,7 @@ export function LoadingCards({ count = 3 }: { count?: number }) {
   );
 }
 
+// Tampilan blok kosong beserta maskot Oyen saat belum ada data
 export function EmptyState({
   title,
   description,
@@ -55,6 +57,7 @@ export function EmptyState({
   );
 }
 
+// Tampilan pesan galat beserta tombol coba lagi
 export function ErrorState({
   message = 'Gagal memuat data. Coba lagi sebentar ya.',
   onRetry,
@@ -88,6 +91,7 @@ export function ErrorState({
   );
 }
 
+// Navigasi pindah halaman sebelumnya/berikutnya untuk daftar panjang
 export function PaginationBar({
   meta,
   onPageChange,
@@ -145,6 +149,7 @@ export type SemanticStatus =
   | 'MENUNGGU KONFIRMASI'
   | 'PENDING_CONFIRMATION';
 
+// Lencana warna status pembayaran (Lunas, Menunggu, Belum Bayar)
 export function StatusBadge({ status }: { status: SemanticStatus }) {
   if (status === 'LUNAS' || status === 'SETTLED' || status === 'CONFIRMED') {
     const label = status === 'SETTLED' ? 'LUNAS' : status === 'CONFIRMED' ? 'LUNAS' : status;

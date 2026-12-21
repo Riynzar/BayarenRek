@@ -1,3 +1,4 @@
+// Scroll halus ke elemen target dengan jarak aman dari header
 /**
  * Smoothly scrolls the window to an element with a cubic ease-in-out glide,
  * leaving breathing room below the sticky header. Respects prefers-reduced-motion.
@@ -49,6 +50,7 @@ export function smoothScrollToElement(
   window.requestAnimationFrame(step);
 }
 
+// Tunggu form tampil lalu scroll halus dan fokuskan inputnya
 /**
  * Waits for newly rendered inline forms to mount, then smoothly scrolls
  * to the target container and optionally focuses an input without jumping.

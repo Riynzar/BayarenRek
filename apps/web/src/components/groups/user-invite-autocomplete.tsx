@@ -22,6 +22,7 @@ interface SearchedUserItem {
   email?: string;
 }
 
+// Avatar kandidat pengguna hasil pencarian lengkap dengan tanda teman
 function CandidateAvatar({
   user,
   isFriend,
@@ -60,6 +61,7 @@ function CandidateAvatar({
   );
 }
 
+// Input autocomplete cari & undang pengguna ke grup
 export function UserInviteAutocomplete({
   existingMemberIds,
   pendingInviteeIds,
@@ -79,6 +81,7 @@ export function UserInviteAutocomplete({
   const [activeActionId, setActiveActionId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Debounce ketikan 250ms agar pencarian tidak spam ke API
   useEffect(() => {
     const trimmed = inputValue.trim();
     const timer = window.setTimeout(() => {
@@ -93,6 +96,7 @@ export function UserInviteAutocomplete({
     }
   }, [isPending]);
 
+  // Tutup daftar saran saat klik di luar atau tekan Escape
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: MouseEvent) => {
@@ -122,6 +126,7 @@ export function UserInviteAutocomplete({
     : debouncedQuery;
   const shouldQuery = cleanDebounced.length >= 2;
 
+  // Cari pengguna yang cocok di backend minimal 2 huruf
   const searchQuery = useQuery({
     queryKey: ['group-invite-user-search', cleanDebounced],
     enabled: shouldQuery,
@@ -141,6 +146,7 @@ export function UserInviteAutocomplete({
   const results = searchQuery.data?.data ?? [];
   const showDropdown = open && inputValue.trim().replace(/^@/, '').length >= 2;
 
+  // Kirim undangan manual lewat username atau email saat submit
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = inputValue.trim();

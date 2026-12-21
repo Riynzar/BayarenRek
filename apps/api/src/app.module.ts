@@ -18,13 +18,17 @@ import { PrismaModule } from './prisma/prisma.module';
 import { SettlementsModule } from './settlements/settlements.module';
 import { UsersModule } from './users/users.module';
 
+// Modul root yang gabungin semua fitur, cron, throttler, & guard global
 @Module({
   imports: [
+    // Load variabel environment (.env) secara global
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env', '../../.env'],
     }),
+    // Aktifkan scheduler buat cron job pengingat utang otomatis
     ScheduleModule.forRoot(),
+    // Konfigurasi rate limiting anti-spam (120 request/menit)
     ThrottlerModule.forRoot([
       {
         ttl: 60_000,
@@ -48,10 +52,12 @@ import { UsersModule } from './users/users.module';
   ],
   controllers: [HealthController],
   providers: [
+    // Guard global cek Origin anti-CSRF
     {
       provide: APP_GUARD,
       useClass: OriginGuard,
     },
+    // Guard global pembatas frekuensi request (rate limiter)
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,

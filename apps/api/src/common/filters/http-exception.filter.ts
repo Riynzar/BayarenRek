@@ -7,12 +7,14 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 
+// Filter exception global biar format error API & Multer 413 konsisten
 /**
  * Ensures every error response uses the consistent contract:
  * { statusCode, message, error }.
  */
 @Catch()
 export class GlobalHttpExceptionFilter implements ExceptionFilter {
+  // Tangkap semua error HTTP/Multer/500 lalu kirim JSON terstandar
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();

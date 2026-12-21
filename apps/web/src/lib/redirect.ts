@@ -1,3 +1,4 @@
+// Validasi path redirect setelah login agar aman dari open redirect
 /**
  * Validates post-login redirect targets so only safe internal relative routes
  * are accepted (blocks protocol-relative //evil.com and auth redirect loops).
@@ -23,14 +24,17 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
   return trimmed;
 }
 
+// Kunci sessionStorage penanda logout manual
 const LOGOUT_FLAG_KEY = 'bayarenrek:manual-logout';
 
+// Tandai bahwa user baru saja klik tombol keluar
 export function markManualLogout(): void {
   if (typeof window !== 'undefined') {
     window.sessionStorage.setItem(LOGOUT_FLAG_KEY, '1');
   }
 }
 
+// Baca lalu hapus penanda logout manual supaya redirect bersih
 export function consumeManualLogoutFlag(): boolean {
   if (typeof window === 'undefined') {
     return false;

@@ -40,6 +40,7 @@ export interface ComputedSplitResult {
   shares: ComputedShare[];
 }
 
+// Pastikan nominal Rupiah berupa bilangan bulat >= 0
 function assertNonNegativeInt(value: unknown, fieldName: string): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
     throw new BadRequestException(
@@ -49,6 +50,7 @@ function assertNonNegativeInt(value: unknown, fieldName: string): number {
   return value;
 }
 
+// Bagi pajak/diskon proporsional pakai metode largest remainder (tanpa float)
 /**
  * Distributes `totalToAllocate` proportionally across users according to integer
  * `weights` using the largest remainder method with pure integer arithmetic.
@@ -110,6 +112,7 @@ function distributeByLargestRemainder(
   return allocated;
 }
 
+// Mesin utama hitung split bill (EQUAL / ITEMIZED) presisi Rupiah
 /**
  * Single pure function responsible for all Rupiah expense splits.
  * Guarantees the strict invariant: sum(shares.amountOwed) === totalAmount.

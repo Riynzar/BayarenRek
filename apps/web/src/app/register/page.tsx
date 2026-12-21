@@ -27,6 +27,7 @@ import { AUTH_ME_QUERY_KEY } from '@/hooks/use-auth';
 import { ApiError, apiFetch, SafeUser } from '@/lib/api';
 import { sanitizeNextPath } from '@/lib/redirect';
 
+// Validasi data pendaftaran akun baru dengan Zod
 const registerSchema = z.object({
   name: z
     .string()
@@ -60,6 +61,7 @@ interface RequestOtpResponse {
   cooldownSeconds: number;
 }
 
+// Konten halaman registrasi 2 langkah (isi data & verifikasi OTP email)
 function RegisterPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -83,6 +85,7 @@ function RegisterPageContent() {
     defaultValues: { name: '', username: '', email: '', password: '' },
   });
 
+  // Hitung mundur timer cooldown sebelum boleh kirim ulang OTP
   useEffect(() => {
     if (cooldown <= 0) {
       return;
@@ -93,6 +96,7 @@ function RegisterPageContent() {
     return () => window.clearInterval(timer);
   }, [cooldown]);
 
+  // Minta API mengirim kode OTP 6 digit ke email pendaftar
   const requestOtpMutation = useMutation({
     mutationFn: (values: RegisterFormValues) =>
       apiFetch<RequestOtpResponse>('/auth/register/request-otp', {
@@ -120,6 +124,7 @@ function RegisterPageContent() {
     },
   });
 
+  // Verifikasi OTP ke API sekaligus buat akun baru & langsung login
   const registerMutation = useMutation({
     mutationFn: (payload: RegisterFormValues & { otpCode: string }) =>
       apiFetch<{ user: SafeUser }>('/auth/register', {
@@ -138,6 +143,7 @@ function RegisterPageContent() {
     },
   });
 
+  // Handler submit verifikasi 6 digit kode OTP pendaftaran
   const handleVerifySubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!pendingValues) {
@@ -153,6 +159,7 @@ function RegisterPageContent() {
     registerMutation.mutate({ ...pendingValues, otpCode: normalized });
   };
 
+  // Sesuaikan ekspresi & dialog maskot Oyen dengan tahap registrasi
   const hasDetailsError = Boolean(
     errors.name ||
       errors.username ||
@@ -546,6 +553,7 @@ function RegisterPageContent() {
   );
 }
 
+// Halaman daftar akun baru dibungkus Suspense untuk parameter ?next
 export default function RegisterPage() {
   return (
     <Suspense

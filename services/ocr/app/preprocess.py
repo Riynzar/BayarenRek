@@ -4,6 +4,7 @@ import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 
+# Hitung ambang batas binerisasi Otsu murni pakai NumPy
 def _otsu_threshold(gray: np.ndarray) -> float:
     """Computes Otsu's global binarization threshold in pure NumPy."""
     hist, _ = np.histogram(gray.ravel(), bins=256, range=(0, 256))
@@ -25,6 +26,7 @@ def _otsu_threshold(gray: np.ndarray) -> float:
     return float(np.argmax(sigma_b))
 
 
+# Ambil median warna pinggiran gambar buat fill warna latar saat rotasi
 def _estimate_border_color(rgb: np.ndarray) -> Tuple[int, int, int]:
     """Median RGB of the outer image border for natural rotation fill."""
     h, w, _ = rgb.shape
@@ -43,6 +45,7 @@ def _estimate_border_color(rgb: np.ndarray) -> Tuple[int, int, int]:
     return int(med[0]), int(med[1]), int(med[2])
 
 
+# Deteksi area kertas struk terang di atas meja/latar lebih gelap
 def _detect_paper_mask(gray: np.ndarray) -> Tuple[np.ndarray, bool]:
     """
     Detects a bright receipt sheet resting on a darker background (desk/table).
@@ -75,6 +78,7 @@ def _detect_paper_mask(gray: np.ndarray) -> Tuple[np.ndarray, bool]:
     return mask, True
 
 
+# Hitung sudut kemiringan kertas struk pakai PCA pada siluet kertas
 def _estimate_paper_pca_angle(mask: np.ndarray) -> Tuple[float, bool]:
     """
     Uses PCA on the bright receipt pixel coordinates to estimate the tilt angle
@@ -103,6 +107,7 @@ def _estimate_paper_pca_angle(mask: np.ndarray) -> Tuple[float, bool]:
     return angle_deg, True
 
 
+# Ekstrak piksel tinta teks gelap tahan bayangan & pencahayaan tak rata
 def _extract_ink_mask(gray_img: Image.Image) -> Image.Image:
     """
     Extracts dark text ink pixels using illumination-invariant local background subtraction
@@ -117,6 +122,7 @@ def _extract_ink_mask(gray_img: Image.Image) -> Image.Image:
     return Image.fromarray(ink, mode="L")
 
 
+# Hitung varians proyeksi horizontal baris teks buat ukur kelurusan sudut
 def _projection_score(ink_img: Image.Image, angle_deg: float) -> float:
     """
     Computes horizontal projection variance of text ink after rotating by `angle_deg` CCW.
@@ -141,6 +147,7 @@ def _projection_score(ink_img: Image.Image, angle_deg: float) -> float:
     return float(np.var(active))
 
 
+# Cari sudut deskew teks terbaik 2 tahap (kasar 2° lalu halus 0.5°)
 def _find_best_text_deskew_angle(
     rgb_img: Image.Image,
     max_angle: float = 30.0,
@@ -185,6 +192,7 @@ def _find_best_text_deskew_angle(
     return best_angle
 
 
+# Potong latar meja gelap di sekitar struk dengan padding aman 4%
 def _crop_to_receipt_paper(rgb_img: Image.Image) -> Image.Image:
     """
     Trims excess dark table/desk background around a bright receipt paper sheet
@@ -236,6 +244,7 @@ def _crop_to_receipt_paper(rgb_img: Image.Image) -> Image.Image:
     return rgb_img.crop((left, top, right, bottom))
 
 
+# Pipeline lengkap praproses foto struk (EXIF, deskew, crop, kontras, resize)
 def preprocess_receipt_image(
     image: Image.Image,
     max_dim: int = 1280,

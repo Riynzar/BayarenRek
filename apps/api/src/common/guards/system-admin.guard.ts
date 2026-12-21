@@ -8,10 +8,12 @@ import { SystemRole } from '@prisma/client';
 import { AuthUser } from '../decorators/current-user.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
 
+// Guard proteksi panel khusus Admin Website (systemRole = ADMIN)
 @Injectable()
 export class SystemAdminGuard implements CanActivate {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Cek ke DB apakah user aktif & punya role ADMIN website
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<{ user?: AuthUser }>();
     const userId = req.user?.userId;

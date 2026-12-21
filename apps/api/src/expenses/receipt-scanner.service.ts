@@ -29,6 +29,7 @@ const OCR_REQUEST_TIMEOUT_MS = 90_000;
 export class ReceiptScannerService {
   constructor(private readonly configService: ConfigService) {}
 
+  // Validasi foto struk, kirim ke layanan OCR, lalu hapus file sementara
   async scanReceiptFile(
     file?: Express.Multer.File,
   ): Promise<ScannedReceiptResult> {

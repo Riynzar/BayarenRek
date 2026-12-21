@@ -90,6 +90,7 @@ interface AdminGroupRow {
 
 type AdminTab = 'users' | 'groups';
 
+// Halaman panel Admin Website: statistik, health check, user, dan grup
 export default function AdminDashboardPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -111,12 +112,14 @@ export default function AdminDashboardPage() {
     | { type: 'revoke'; user: AdminUserRow }
   >(null);
 
+  // Query statistik ringkas platform dan status kesehatan layanan
   const overviewQuery = useQuery({
     queryKey: ['admin', 'overview'],
     enabled: Boolean(user && isSystemAdmin),
     queryFn: () => apiFetch<AdminOverviewResponse>('/admin/overview'),
   });
 
+  // Query daftar semua pengguna dengan pencarian, filter role, status & paginasi
   const usersQuery = useQuery({
     queryKey: ['admin', 'users', userQ, roleFilter, statusFilter, userPage],
     enabled: Boolean(user && isSystemAdmin && tab === 'users'),
@@ -134,6 +137,7 @@ export default function AdminDashboardPage() {
     },
   });
 
+  // Query pantauan seluruh grup di sistem dengan pencarian & paginasi
   const groupsQuery = useQuery({
     queryKey: ['admin', 'groups', groupQ, groupPage],
     enabled: Boolean(user && isSystemAdmin && tab === 'groups'),
@@ -149,10 +153,12 @@ export default function AdminDashboardPage() {
     },
   });
 
+  // Refresh seluruh cache query pada panel admin
   const invalidateAdmin = () => {
     queryClient.invalidateQueries({ queryKey: ['admin'] });
   };
 
+  // Ubah role sistem pengguna (jadikan atau cabut Admin Website)
   const roleMutation = useMutation({
     mutationFn: ({
       userId,
@@ -180,6 +186,7 @@ export default function AdminDashboardPage() {
     },
   });
 
+  // Nonaktifkan (suspend) atau aktifkan kembali akun pengguna
   const suspendMutation = useMutation({
     mutationFn: ({
       userId,
@@ -209,6 +216,7 @@ export default function AdminDashboardPage() {
     },
   });
 
+  // Paksa logout dengan mencabut seluruh sesi aktif pengguna
   const revokeMutation = useMutation({
     mutationFn: (userId: string) =>
       apiFetch<{ message: string }>(`/admin/users/${userId}/revoke-sessions`, {
@@ -226,6 +234,7 @@ export default function AdminDashboardPage() {
     },
   });
 
+  // Picu pengiriman pengingat utang otomatis secara manual
   const reminderMutation = useMutation({
     mutationFn: () =>
       apiFetch<{ sentCount: number; message: string }>('/admin/reminders/trigger', {

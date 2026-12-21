@@ -9,6 +9,7 @@ type PrismaLike = PrismaService | Prisma.TransactionClient;
 export class EventBalanceService {
   constructor(private readonly prisma: PrismaService) {}
 
+  // Hitung saldo bersih tiap anggota dan rekomendasi transfer minimal
   async getEventBalances(eventId: string) {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
@@ -99,6 +100,7 @@ export class EventBalanceService {
     };
   }
 
+  // Evaluasi ulang status event (OPEN/SETTLED) berdasarkan saldo terkini
   /**
    * Re-evaluates whether an event should be OPEN or SETTLED and persists
    * the transition inside the active Prisma client/transaction.

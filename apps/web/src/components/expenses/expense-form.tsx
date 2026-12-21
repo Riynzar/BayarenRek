@@ -38,6 +38,7 @@ export interface EditableExpenseData {
   items: ExpenseFormItemRow[];
 }
 
+// Pilihan kategori pengeluaran yang tampil di dropdown
 const CATEGORIES = [
   { value: 'FOOD', label: 'Makanan & Minuman' },
   { value: 'TRANSPORT', label: 'Transportasi' },
@@ -46,6 +47,7 @@ const CATEGORIES = [
   { value: 'OTHER', label: 'Lainnya' },
 ] as const;
 
+// Form tambah & edit pengeluaran (bagi rata atau per item)
 export function ExpenseForm({
   eventId,
   members,
@@ -128,6 +130,7 @@ export function ExpenseForm({
   const receiptInputRef = useRef<HTMLInputElement>(null);
   const receiptCameraInputRef = useRef<HTMLInputElement>(null);
 
+  // Buat dan bersihkan URL pratinjau foto nota di browser
   useEffect(() => {
     if (!receiptFile) {
       setReceiptPreviewUrl(null);
@@ -138,6 +141,7 @@ export function ExpenseForm({
     return () => URL.revokeObjectURL(url);
   }, [receiptFile]);
 
+  // Kompresi foto struk yang dipilih dari galeri atau kamera
   const handleReceiptSelected = async (
     rawFile: File | null,
     inputEl: HTMLInputElement,
@@ -162,6 +166,7 @@ export function ExpenseForm({
     }
   };
 
+  // Tampilkan pesan validasi lalu scroll ke atas form
   const reportValidationError = (msg: string) => {
     setValidationError(msg);
     window.requestAnimationFrame(() => {
@@ -169,6 +174,7 @@ export function ExpenseForm({
     });
   };
 
+  // Hitung estimasi subtotal, pajak, diskon, dan total akhir
   const computedSubtotal =
     splitType === 'EQUAL'
       ? Math.max(0, Math.round(Number(subtotalAmount) || 0))
@@ -181,12 +187,14 @@ export function ExpenseForm({
   const discountNum = Math.max(0, Math.round(Number(discountAmount) || 0));
   const previewTotal = computedSubtotal + taxNum - discountNum;
 
+  // Tambah atau hapus anggota yang ikut patungan bagi rata
   const toggleParticipant = (uid: string) => {
     setParticipantIds((prev) =>
       prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid],
     );
   };
 
+  // Atur siapa saja yang menanggung satu baris item tertentu
   const toggleItemAssignee = (rowIdx: number, uid: string) => {
     setItems((prev) =>
       prev.map((row, idx) => {
@@ -202,6 +210,7 @@ export function ExpenseForm({
     );
   };
 
+  // Kirim data pengeluaran dan foto nota ke backend (create/update)
   const submitMutation = useMutation({
     mutationFn: async () => {
       const formData = new FormData();
@@ -249,6 +258,7 @@ export function ExpenseForm({
     },
   });
 
+  // Validasi seluruh input form sebelum dikirim ke server
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setValidationError(null);

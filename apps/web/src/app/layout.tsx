@@ -4,18 +4,21 @@ import { Toaster } from 'sonner';
 import { QueryProvider } from '@/components/providers/query-provider';
 import './globals.css';
 
+// Load font Plus Jakarta Sans dari Google Fonts
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700', '800'],
   variable: '--font-plus-jakarta',
 });
 
+// Judul tab dan deskripsi SEO aplikasi
 export const metadata: Metadata = {
   title: 'BayarenRek! | Tak Talangi Sek, Tapi Bayaren Rek!',
   description:
     'Split bill dan catat patungan bareng teman tanpa ribet. Tak Talangi Sek, Tapi Bayaren Rek!',
 };
 
+// Layout akar: bungkus semua halaman dengan React Query & Toast
 export default function RootLayout({
   children,
 }: Readonly<{

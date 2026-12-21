@@ -9,6 +9,7 @@ import { Request } from 'express';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+// Guard proteksi CSRF dengan mencocokkan header Origin ke WEB_ORIGIN
 /**
  * Defense-in-depth CSRF guard for cookie-authenticated state-changing requests.
  * Why: Browsers always attach the Origin header on cross-origin mutations.
@@ -19,6 +20,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export class OriginGuard implements CanActivate {
   constructor(private readonly configService: ConfigService) {}
 
+  // Izinkan method aman (GET/HEAD/OPTIONS) & blokir Origin asing saat mutasi
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<Request>();
     if (SAFE_METHODS.has(req.method.toUpperCase())) {

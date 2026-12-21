@@ -1,6 +1,7 @@
 import confetti from 'canvas-confetti';
 import { prefersReducedMotion } from './format';
 
+// Animasi konfeti saat tagihan dikonfirmasi lunas
 /**
  * Triggers celebratory confetti when a settlement is confirmed (LUNAS).
  * Automatically skipped if the user prefers reduced motion.

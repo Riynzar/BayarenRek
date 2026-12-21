@@ -6,6 +6,7 @@ export interface PixelIconProps extends SVGProps<SVGSVGElement> {
   className?: string;
 }
 
+// Palet warna pixel art khas maskot Oyen & UI BayarenRek!
 const INK = '#1E293B';
 const ORANGE = '#F97316';
 const ORANGE_LT = '#FB923C';
@@ -18,6 +19,7 @@ const PINK = '#FDA4AF';
 const WHITE = '#FFFFFF';
 const SLATE = '#CBD5E1';
 
+// Kanvas SVG pixel art 20x20 untuk ikon fitur utama
 function Svg20({
   className = 'w-5 h-5',
   children,
@@ -37,6 +39,7 @@ function Svg20({
   );
 }
 
+// Kanvas SVG pixel art 16x16 untuk kontrol UI ringkas
 function Svg16({
   className = 'w-4 h-4',
   children,
@@ -56,6 +59,7 @@ function Svg16({
   );
 }
 
+// Stempel kepala Oyen 12x10 yang dipakai ulang di banyak ikon
 /**
  * Reusable 12x10 compact pixel Oyen head stamp (ears + goofy big eyes + pink nose).
  * Placed at (dx, dy) inside a 20x20 icon so Oyen is always unmistakable!
@@ -141,6 +145,7 @@ function OyenHeadStamp({
   );
 }
 
+// Stempel wajah Oyen versi mini 10x8 untuk ruang sempit
 /**
  * Tiny 10x8 Oyen face for compact corners or multi-Oyen scenes.
  */
@@ -175,6 +180,7 @@ function MiniOyenStamp({
  * OYEN-THEMED PIXEL-ART ICONS (20x20 grid — Oyen inside every feature icon!)
  * ========================================================================== */
 
+// Kelompok ikon navigasi utama & manajemen pengguna
 export function PixelDashboard(props: PixelIconProps) {
   return (
     <Svg20 {...props}>
@@ -268,6 +274,7 @@ export function PixelUserX(props: PixelIconProps) {
   );
 }
 
+// Kelompok ikon dompet, nota, notifikasi & kalender
 export function PixelWallet(props: PixelIconProps) {
   return (
     <Svg20 {...props}>
@@ -400,6 +407,7 @@ export function PixelCalendar(props: PixelIconProps) {
   );
 }
 
+// Kelompok ikon kamera, scanner OCR, admin & perisai keamanan
 export function PixelCamera(props: PixelIconProps) {
   return (
     <Svg20 {...props}>
@@ -518,6 +526,7 @@ export function PixelShieldOff(props: PixelIconProps) {
   );
 }
 
+// Kelompok ikon surat, pengaturan, media & aksi transaksi
 export function PixelMail(props: PixelIconProps) {
   return (
     <Svg20 {...props}>
@@ -795,6 +804,7 @@ export function PixelActivity(props: PixelIconProps) {
  * HIGH-CONTRAST PIXEL GLYPHS (uses currentColor for clean UI micro-controls)
  * ========================================================================== */
 
+// Kelompok ikon kontrol UI kecil 16x16 (aksi, panah, mata, putar, loader)
 export function PixelPlus(props: PixelIconProps) {
   return (
     <Svg16 {...props}>
@@ -1020,6 +1030,7 @@ export function PixelSpinner(props: PixelIconProps) {
 /* ============================================================================
  * DROP-IN ALIASES (same names across every BayarenRek! page & component)
  * ========================================================================== */
+// Alias nama ikon agar seragam dan mudah diimpor di seluruh halaman
 export {
   PixelActivity as Activity,
   PixelAlertTriangle as AlertTriangle,

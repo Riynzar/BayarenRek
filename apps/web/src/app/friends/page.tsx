@@ -49,6 +49,7 @@ interface FriendshipItem {
 
 type FriendTab = 'ACCEPTED' | 'PENDING_INCOMING' | 'PENDING_OUTGOING';
 
+// Helper validasi parameter tab URL agar selalu bernilai valid
 function parseFriendTab(raw: string | null): FriendTab {
   if (raw === 'PENDING_INCOMING' || raw === 'PENDING_OUTGOING' || raw === 'ACCEPTED') {
     return raw;
@@ -56,6 +57,7 @@ function parseFriendTab(raw: string | null): FriendTab {
   return 'ACCEPTED';
 }
 
+// Konten halaman manajemen teman, pencarian user, dan permintaan pertemanan
 function FriendsPageContent() {
   const { user } = useAuth();
   const router = useRouter();
@@ -67,6 +69,7 @@ function FriendsPageContent() {
   const [filterQ, setFilterQ] = useState('');
   const [page, setPage] = useState(1);
 
+  // Sinkronkan tab aktif saat query parameter ?tab berubah
   useEffect(() => {
     const paramTab = searchParams.get('tab');
     if (paramTab) {
@@ -83,6 +86,7 @@ function FriendsPageContent() {
     isFriend: boolean;
   } | null>(null);
 
+  // Query daftar teman atau permintaan pertemanan + filter & paginasi
   const friendsQuery = useQuery({
     queryKey: ['friends', tab, filterQ, page],
     enabled: Boolean(user),
@@ -101,6 +105,7 @@ function FriendsPageContent() {
     },
   });
 
+  // Cari pengguna lain berdasarkan nama, username, atau email
   const searchUsersQuery = useQuery({
     queryKey: ['users', 'search', searchQ, searchPage],
     enabled: Boolean(user) && searchQ.trim().length >= 2,
@@ -116,11 +121,13 @@ function FriendsPageContent() {
     },
   });
 
+  // Refresh cache daftar teman dan hasil pencarian pengguna
   const invalidateFriends = () => {
     queryClient.invalidateQueries({ queryKey: ['friends'] });
     queryClient.invalidateQueries({ queryKey: ['users', 'search'] });
   };
 
+  // Kirim permintaan pertemanan ke pengguna terpilih
   const sendRequestMutation = useMutation({
     mutationFn: (addresseeId: string) =>
       apiFetch<{ autoAccepted: boolean }>('/friends/requests', {
@@ -142,6 +149,7 @@ function FriendsPageContent() {
     },
   });
 
+  // Terima permintaan pertemanan yang masuk
   const acceptMutation = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/friends/requests/${id}/accept`, { method: 'PATCH' }),
@@ -156,6 +164,7 @@ function FriendsPageContent() {
     },
   });
 
+  // Tolak permintaan pertemanan yang masuk
   const rejectMutation = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/friends/requests/${id}/reject`, { method: 'PATCH' }),
@@ -170,6 +179,7 @@ function FriendsPageContent() {
     },
   });
 
+  // Hapus teman atau batalkan permintaan pertemanan terkirim
   const removeMutation = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/friends/${id}`, { method: 'DELETE' }),
@@ -494,6 +504,7 @@ function FriendsPageContent() {
   );
 }
 
+// Halaman teman patungan dibungkus Suspense untuk baca query ?tab
 export default function FriendsPage() {
   return (
     <Suspense

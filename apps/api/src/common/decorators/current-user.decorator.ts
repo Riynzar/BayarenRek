@@ -6,6 +6,7 @@ export interface AuthUser {
   username: string;
 }
 
+// Custom decorator @CurrentUser() buat ambil user aktif dari request
 export const CurrentUser = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): AuthUser => {
     const request = ctx.switchToHttp().getRequest();

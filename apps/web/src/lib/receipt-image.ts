@@ -1,3 +1,4 @@
+// Batas maksimal ukuran dan tipe foto struk yang didukung
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
 const TARGET_COMPRESSED_BYTES = Math.floor(1.85 * 1024 * 1024);
 const SUPPORTED_IMAGE_TYPES = new Set([
@@ -6,6 +7,7 @@ const SUPPORTED_IMAGE_TYPES = new Set([
   'image/webp',
 ]);
 
+// Muat URL gambar ke elemen Image HTML
 function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const el = new Image();
@@ -15,6 +17,7 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
   });
 }
 
+// Konversi gambar di canvas menjadi Blob siap upload
 function canvasToBlob(
   canvas: HTMLCanvasElement,
   type: string,
@@ -23,6 +26,7 @@ function canvasToBlob(
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
+// Kompresi foto struk di browser sebelum diupload
 /**
  * Prepares a receipt photo from mobile camera or gallery so it is always a
  * backend-compatible image (JPEG/PNG/WEBP) within the 2MB upload limit.
@@ -78,6 +82,7 @@ export async function prepareReceiptImageFile(file: File): Promise<File> {
   }
 }
 
+// Putar dan luruskan foto struk lewat canvas sebelum dikirim OCR
 /**
  * Renders a rotated copy of the receipt photo onto an offscreen canvas so the
  * straightened JPEG (<2MB) is uploaded directly to OCR.

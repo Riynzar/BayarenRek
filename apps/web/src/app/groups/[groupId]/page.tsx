@@ -98,6 +98,7 @@ interface EventListItem {
 
 type FriendRecord = FriendPickerOption;
 
+// Validasi form pembuatan event baru dalam grup dengan Zod
 const createEventSchema = z.object({
   title: z
     .string()
@@ -110,6 +111,7 @@ const createEventSchema = z.object({
 
 type CreateEventForm = z.infer<typeof createEventSchema>;
 
+// Halaman detail grup: kelola event, anggota, undangan, dan info grup
 export default function GroupDetailPage() {
   const params = useParams<{ groupId: string }>();
   const groupId = params.groupId;
@@ -151,6 +153,7 @@ export default function GroupDetailPage() {
     };
   }, []);
 
+  // Buka form tambah event, sorot panelnya, dan fokus ke input judul
   const openAndScrollToCreateEvent = useCallback(() => {
     setShowCreateEvent(true);
     setHighlightCreateForm(true);
@@ -164,6 +167,7 @@ export default function GroupDetailPage() {
     scrollToFormAndFocus(() => createEventAnchorRef.current, 'event-title', 92);
   }, []);
 
+  // Tangkap klik tombol FAB (+) untuk langsung buka form tambah event
   useEffect(() => {
     const onFabAction = () => {
       openAndScrollToCreateEvent();
@@ -172,6 +176,7 @@ export default function GroupDetailPage() {
     return () => window.removeEventListener(FAB_ACTION_EVENT, onFabAction);
   }, [openAndScrollToCreateEvent]);
 
+  // Tutup form inline tambah event atau edit grup dengan tombol Escape
   useEffect(() => {
     if (confirmState || (!showCreateEvent && !showEditGroup)) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -184,6 +189,7 @@ export default function GroupDetailPage() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [confirmState, showCreateEvent, showEditGroup]);
 
+  // Query detail grup, daftar anggota, dan undangan tertunda
   const groupQuery = useQuery({
     queryKey: ['group', groupId],
     enabled: Boolean(user),
@@ -193,6 +199,7 @@ export default function GroupDetailPage() {
     },
   });
 
+  // Query daftar event dalam grup + filter judul, status, tanggal & paginasi
   const eventsQuery = useQuery({
     queryKey: ['group-events', groupId, q, status, from, to, page],
     enabled: Boolean(user),
@@ -208,6 +215,7 @@ export default function GroupDetailPage() {
     },
   });
 
+  // Ambil daftar teman user (khusus Admin) untuk dropdown tambah anggota
   const friendsQuery = useQuery({
     queryKey: ['friends', 'ACCEPTED', 'for-group-add'],
     enabled: Boolean(user) && groupQuery.data?.myRole === 'ADMIN',
@@ -229,6 +237,7 @@ export default function GroupDetailPage() {
     },
   });
 
+  // Buat event patungan baru di dalam grup ini
   const createEventMutation = useMutation({
     mutationFn: (values: CreateEventForm) =>
       apiFetch(`/groups/${groupId}/events`, {
@@ -254,6 +263,7 @@ export default function GroupDetailPage() {
     },
   });
 
+  // Perbarui nama dan deskripsi grup (khusus Admin)
   const updateGroupMutation = useMutation({
     mutationFn: () =>
       apiFetch(`/groups/${groupId}`, {
@@ -271,6 +281,7 @@ export default function GroupDetailPage() {
     },
   });
 
+  // Hapus grup secara permanen lalu arahkan balik ke daftar grup
   const deleteGroupMutation = useMutation({
     mutationFn: () => apiFetch(`/groups/${groupId}`, { method: 'DELETE' }),
     onSuccess: () => {
@@ -285,6 +296,7 @@ export default function GroupDetailPage() {
     },
   });
 
+  // Tambah teman langsung ke grup atau kirim undangan ke non-teman
   const addMemberMutation = useMutation({
     mutationFn: (payload: { userId?: string; identifier?: string }) => {
       if (payload.userId) {
@@ -319,6 +331,7 @@ export default function GroupDetailPage() {
     },
   });
 
+  // Batalkan undangan masuk grup yang masih menunggu persetujuan
   const cancelInviteMutation = useMutation({
     mutationFn: (invitationId: string) =>
       apiFetch(`/groups/${groupId}/invitations/${invitationId}`, {
@@ -337,6 +350,7 @@ export default function GroupDetailPage() {
     },
   });
 
+  // Promosikan anggota biasa menjadi Admin grup
   const promoteMemberMutation = useMutation({
     mutationFn: (targetUserId: string) =>
       apiFetch(`/groups/${groupId}/members/${targetUserId}/promote`, {
@@ -355,6 +369,7 @@ export default function GroupDetailPage() {
     },
   });
 
+  // Keluarkan anggota dari grup atau keluar grup sendiri
   const removeMemberMutation = useMutation({
     mutationFn: (targetUserId: string) =>
       apiFetch(`/groups/${groupId}/members/${targetUserId}`, {

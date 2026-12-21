@@ -22,6 +22,7 @@ export class UsersService {
     private readonly authService: AuthService,
   ) {}
 
+  // Cari user dengan filter privasi (non-teman tanpa email)
   async searchUsers(callerId: string, query: SearchUsersQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
@@ -112,6 +113,7 @@ export class UsersService {
     };
   }
 
+  // Perbarui nama dan username user sambil cek keunikan
   async updateProfile(userId: string, dto: UpdateProfileDto) {
     if (dto.username) {
       const taken = await this.prisma.user.findFirst({
@@ -160,6 +162,7 @@ export class UsersService {
     }
   }
 
+  // Validasi dan simpan avatar baru lalu hapus file lama
   async updateAvatar(userId: string, file?: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException('File avatar wajib diunggah.');

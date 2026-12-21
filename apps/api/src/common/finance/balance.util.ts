@@ -38,6 +38,7 @@ export interface EventBalanceSummary {
   isSettled: boolean;
 }
 
+// Hitung saldo bersih tiap anggota & penyederhanaan utang greedy
 /**
  * Computes per-member net balances and minimal greedy settlement transfers.
  *

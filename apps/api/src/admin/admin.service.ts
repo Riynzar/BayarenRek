@@ -20,6 +20,7 @@ import {
   UpdateUserSystemRoleDto,
 } from './dto/admin-queries.dto';
 
+// Service logika panel Admin Website (monitoring, moderasi user, cron)
 @Injectable()
 export class AdminService {
   constructor(
@@ -28,6 +29,7 @@ export class AdminService {
     private readonly reminderCronService: ReminderCronService,
   ) {}
 
+  // Ping endpoint /health microservice OCR Python buat cek statusnya
   private async checkOcrHealth(): Promise<{
     ok: boolean;
     mock: boolean;
@@ -66,6 +68,7 @@ export class AdminService {
     }
   }
 
+  // Hitung agregasi statistik platform, volume transaksi, & health check
   async getOverview() {
     const [
       usersCount,
@@ -167,6 +170,7 @@ export class AdminService {
     };
   }
 
+  // Query daftar user dengan filter role, status suspend, & pencarian
   async listUsers(query: AdminUsersQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
@@ -238,6 +242,7 @@ export class AdminService {
     };
   }
 
+  // Promosi/demosi role ADMIN website dengan proteksi minimal 1 admin
   async updateUserSystemRole(
     callerId: string,
     targetUserId: string,
@@ -288,6 +293,7 @@ export class AdminService {
     return { user: updated };
   }
 
+  // Suspend/aktifkan user sekaligus cabut semua sesi aktifnya di DB
   async updateUserSuspend(
     callerId: string,
     targetUserId: string,
@@ -344,6 +350,7 @@ export class AdminService {
     return { user: updated };
   }
 
+  // Cabut paksa seluruh refresh token aktif milik user tertentu
   async revokeUserSessions(targetUserId: string) {
     const target = await this.prisma.user.findUnique({
       where: { id: targetUserId },
@@ -364,6 +371,7 @@ export class AdminService {
     };
   }
 
+  // Ambil daftar semua grup di website + total pengeluaran tiap grup
   async listAllGroups(query: AdminGroupsQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
@@ -424,6 +432,7 @@ export class AdminService {
     };
   }
 
+  // Jalankan pemindaian pengingat utang secara manual dan laporkan jumlahnya
   async triggerDebtReminders() {
     const sentCount = await this.reminderCronService.runDebtReminders(
       new Date(),

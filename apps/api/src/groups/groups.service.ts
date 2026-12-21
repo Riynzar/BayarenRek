@@ -28,6 +28,7 @@ export class GroupsService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
+  // Ambil daftar grup pengguna dengan pencarian dan paginasi
   async listGroups(callerId: string, query: ListGroupsQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
@@ -99,6 +100,7 @@ export class GroupsService {
     };
   }
 
+  // Buat grup baru dan daftarkan pembuat sebagai admin
   async createGroup(callerId: string, dto: CreateGroupDto) {
     const group = await this.prisma.$transaction(async (tx) => {
       const created = await tx.group.create({
@@ -140,6 +142,7 @@ export class GroupsService {
     return { group };
   }
 
+  // Ambil detail grup, anggota, dan undangan tertunda (admin)
   async getGroup(groupId: string, callerId: string) {
     const group = await this.prisma.group.findUnique({
       where: { id: groupId },
@@ -208,6 +211,7 @@ export class GroupsService {
     };
   }
 
+  // Perbarui informasi nama dan deskripsi grup
   async updateGroup(groupId: string, dto: UpdateGroupDto) {
     const updated = await this.prisma.group.update({
       where: { id: groupId },
@@ -221,6 +225,7 @@ export class GroupsService {
     return { group: updated };
   }
 
+  // Pastikan anggota tidak punya utang atau pelunasan tertunda di grup
   private async assertUserSettledInGroup(
     groupId: string,
     targetUserId: string,
@@ -303,6 +308,7 @@ export class GroupsService {
     }
   }
 
+  // Pastikan seluruh event dalam grup sudah lunas sepenuhnya
   private async assertGroupFullySettled(groupId: string): Promise<void> {
     const events = await this.prisma.event.findMany({
       where: { groupId },
@@ -347,6 +353,7 @@ export class GroupsService {
       }
 
       const netByUser = new Map<string, number>();
+      // Helper akumulasi saldo bersih per pengguna
       const addNet = (uid: string, delta: number) => {
         netByUser.set(uid, (netByUser.get(uid) ?? 0) + delta);
       };
@@ -374,6 +381,7 @@ export class GroupsService {
     }
   }
 
+  // Hapus grup jika tinggal admin sendiri dan saldo lunas
   async deleteGroup(groupId: string) {
     const group = await this.prisma.group.findUnique({
       where: { id: groupId },
@@ -394,6 +402,7 @@ export class GroupsService {
     return { message: 'Grup berhasil dihapus.' };
   }
 
+  // Naikkan peran anggota grup menjadi admin lalu kirim notifikasi
   async promoteMemberToAdmin(
     groupId: string,
     callerId: string,
@@ -443,6 +452,7 @@ export class GroupsService {
     return { member: updated };
   }
 
+  // Masukkan teman langsung atau kirim undangan verifikasi ke non-teman
   async addMember(groupId: string, callerId: string, dto: AddGroupMemberDto) {
     let targetUser: {
       id: string;
@@ -632,6 +642,7 @@ export class GroupsService {
     };
   }
 
+  // Ambil semua undangan grup masuk yang belum ditanggapi
   async listIncomingInvitations(callerId: string) {
     const invitations = await this.prisma.groupInvitation.findMany({
       where: {
@@ -672,6 +683,7 @@ export class GroupsService {
     };
   }
 
+  // Setujui undangan grup dan tambahkan user sebagai anggota atomik
   async acceptInvitation(invitationId: string, callerId: string) {
     const invitation = await this.prisma.groupInvitation.findUnique({
       where: { id: invitationId },
@@ -741,6 +753,7 @@ export class GroupsService {
     };
   }
 
+  // Tolak undangan grup lalu beri notifikasi ke pengundang
   async rejectInvitation(invitationId: string, callerId: string) {
     const invitation = await this.prisma.groupInvitation.findUnique({
       where: { id: invitationId },
@@ -787,6 +800,7 @@ export class GroupsService {
     };
   }
 
+  // Batalkan undangan grup tertunda oleh admin grup
   async cancelInvitation(groupId: string, invitationId: string) {
     const invitation = await this.prisma.groupInvitation.findUnique({
       where: { id: invitationId },
@@ -804,6 +818,7 @@ export class GroupsService {
     return { message: 'Undangan masuk grup berhasil dibatalkan.' };
   }
 
+  // Keluarkan anggota atau keluar grup setelah validasi saldo dan admin
   async removeMember(
     groupId: string,
     callerId: string,

@@ -52,6 +52,7 @@ export class ExpensesService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
+  // Ambil himpunan ID semua anggota dalam grup
   private async getGroupMemberIds(groupId: string): Promise<Set<string>> {
     const members = await this.prisma.groupMember.findMany({
       where: { groupId },
@@ -60,6 +61,7 @@ export class ExpensesService {
     return new Set(members.map((m) => m.userId));
   }
 
+  // Validasi pembayar dan semua peserta termasuk anggota grup
   private assertAllMembersBelongToGroup(
     memberIds: Set<string>,
     paidById: string,
@@ -104,6 +106,7 @@ export class ExpensesService {
     }
   }
 
+  // Pastikan event tidak terkunci oleh pelunasan tertunda atau terkonfirmasi
   private async assertEventNotLockedForEdit(eventId: string) {
     const [confirmedCount, pendingCount] = await Promise.all([
       this.prisma.settlement.count({
@@ -127,6 +130,7 @@ export class ExpensesService {
     }
   }
 
+  // Ambil daftar pengeluaran event dengan filter kategori, pembayar, dan cari
   async listEventExpenses(eventId: string, query: ListExpensesQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
@@ -156,6 +160,7 @@ export class ExpensesService {
     };
   }
 
+  // Simpan pengeluaran, hitung split, update status event, dan kirim notifikasi
   async createExpense(
     eventId: string,
     callerId: string,
@@ -283,6 +288,7 @@ export class ExpensesService {
     }
   }
 
+  // Ambil detail pengeluaran setelah memverifikasi keanggotaan grup
   async getExpense(expenseId: string, callerId: string) {
     const expense = await this.prisma.expense.findUnique({
       where: { id: expenseId },
@@ -307,6 +313,7 @@ export class ExpensesService {
     return { expense };
   }
 
+  // Perbarui pengeluaran dan hitung ulang pembagian secara atomik
   async updateExpense(
     expenseId: string,
     callerId: string,
@@ -456,6 +463,7 @@ export class ExpensesService {
     }
   }
 
+  // Hapus pengeluaran, evaluasi ulang status event, dan bersihkan file struk
   async deleteExpense(expenseId: string, callerId: string) {
     const existing = await this.prisma.expense.findUnique({
       where: { id: expenseId },

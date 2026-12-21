@@ -32,6 +32,7 @@ export class EventsController {
     private readonly eventBalanceService: EventBalanceService,
   ) {}
 
+  // Ambil daftar event dalam grup dengan filter dan paginasi
   @Get('groups/:groupId/events')
   @UseGuards(GroupMemberGuard)
   @ApiOperation({ summary: 'List events inside a group with search, status, and date filters' })
@@ -42,6 +43,7 @@ export class EventsController {
     return this.eventsService.listGroupEvents(groupId, query);
   }
 
+  // Buat event patungan baru di dalam grup
   @Post('groups/:groupId/events')
   @UseGuards(GroupMemberGuard)
   @ApiOperation({ summary: 'Create a new event inside a group' })
@@ -53,6 +55,7 @@ export class EventsController {
     return this.eventsService.createEvent(groupId, user.userId, dto);
   }
 
+  // Ambil detail event beserta ringkasan anggota grup
   @Get('events/:eventId')
   @UseGuards(GroupMemberGuard)
   @ApiOperation({ summary: 'Get event details and group members' })
@@ -63,6 +66,7 @@ export class EventsController {
     return this.eventsService.getEvent(eventId, user.userId);
   }
 
+  // Perbarui data event oleh pembuat atau admin grup
   @Patch('events/:eventId')
   @UseGuards(GroupMemberGuard)
   @ApiOperation({ summary: 'Update an event (creator or group ADMIN)' })
@@ -74,6 +78,7 @@ export class EventsController {
     return this.eventsService.updateEvent(eventId, user.userId, dto);
   }
 
+  // Hapus event oleh pembuat atau admin jika sudah lunas
   @Delete('events/:eventId')
   @UseGuards(GroupMemberGuard)
   @ApiOperation({ summary: 'Delete an event (creator or group ADMIN)' })
@@ -84,6 +89,7 @@ export class EventsController {
     return this.eventsService.deleteEvent(eventId, user.userId);
   }
 
+  // Ambil saldo bersih anggota, rencana transfer minimal, dan pelunasan
   @Get('events/:eventId/balances')
   @UseGuards(GroupMemberGuard)
   @ApiOperation({

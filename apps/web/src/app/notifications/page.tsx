@@ -18,6 +18,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDateTimeId } from '@/lib/format';
 
+// Pemetaan label tipe notifikasi untuk filter dan badge
 const TYPE_LABELS = {
   ALL: 'Semua Jenis',
   FRIEND: 'Pertemanan',
@@ -27,6 +28,7 @@ const TYPE_LABELS = {
   REMINDER: 'Pengingat',
 } as const;
 
+// Halaman pusat notifikasi dengan filter jenis, status baca, dan paginasi
 export default function NotificationsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -34,6 +36,7 @@ export default function NotificationsPage() {
   const [readFilter, setReadFilter] = useState<'ALL' | 'false' | 'true'>('ALL');
   const [page, setPage] = useState(1);
 
+  // Query daftar notifikasi user sesuai filter jenis, status baca & halaman
   const query = useQuery({
     queryKey: ['notifications', 'list', type, readFilter, page],
     enabled: Boolean(user),
@@ -47,6 +50,7 @@ export default function NotificationsPage() {
     },
   });
 
+  // Tandai satu notifikasi terpilih sebagai sudah dibaca
   const markReadMutation = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/notifications/${id}/read`, { method: 'PATCH' }),
@@ -60,6 +64,7 @@ export default function NotificationsPage() {
     },
   });
 
+  // Tandai seluruh notifikasi belum dibaca sekaligus
   const markAllMutation = useMutation({
     mutationFn: () =>
       apiFetch('/notifications/read-all', { method: 'PATCH' }),
