@@ -7,6 +7,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum SystemRole {
+  USER
+  ADMIN
+}
+
 enum FriendshipStatus {
   PENDING
   ACCEPTED
@@ -56,14 +61,16 @@ enum NotificationType {
 }
 
 model User {
-  id               String   @id @default(cuid())
+  id               String     @id @default(cuid())
   name             String
-  username         String   @unique
-  email            String   @unique
+  username         String     @unique
+  email            String     @unique
   passwordHash     String
+  systemRole       SystemRole @default(USER)
+  isSuspended      Boolean    @default(false)
   avatarPath       String?
   pushSubscription Json?
-  createdAt        DateTime @default(now())
+  createdAt        DateTime   @default(now())
 
   refreshTokens          RefreshToken[]
   passwordResetCodes     PasswordResetCode[]
@@ -81,6 +88,8 @@ model User {
   notifications          Notification[]
   remindersFrom          ReminderLog[]   @relation("ReminderFrom")
   remindersTo            ReminderLog[]   @relation("ReminderTo")
+
+  @@index([systemRole])
 }
 
 model RefreshToken {

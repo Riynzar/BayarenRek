@@ -5,6 +5,7 @@ import {
   GroupRole,
   PrismaClient,
   SplitType,
+  SystemRole,
 } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 
@@ -54,6 +55,24 @@ async function upsertFriendship(userAId: string, userBId: string) {
 
 async function main() {
   const passwordHash = await bcrypt.hash('Password123!', 10);
+
+  // 0. Demo Website Admin account (admin@demo.com / @admin / Password123!)
+  await prisma.user.upsert({
+    where: { email: 'admin@demo.com' },
+    update: {
+      name: 'Admin BayarenRek!',
+      username: 'admin',
+      systemRole: SystemRole.ADMIN,
+      isSuspended: false,
+    },
+    create: {
+      name: 'Admin BayarenRek!',
+      username: 'admin',
+      email: 'admin@demo.com',
+      passwordHash,
+      systemRole: SystemRole.ADMIN,
+    },
+  });
 
   // 1. Demo users: Andi, Abdul, Budi (password: Password123!)
   const andi = await prisma.user.upsert({

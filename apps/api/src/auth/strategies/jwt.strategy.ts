@@ -1,9 +1,14 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { Request } from 'express';
 import { Strategy } from 'passport-jwt';
 import { AuthUser } from '../../common/decorators/current-user.decorator';
+import { PrismaService } from '../../prisma/prisma.service';
 
 export interface AccessTokenPayload {
   sub: string;
@@ -21,7 +26,10 @@ function extractAccessTokenFromCookie(req: Request): string | null {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
-  constructor(configService: ConfigService) {
+  constructor(
+    configService: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     const secret = configService.get<string>('JWT_ACCESS_SECRET');
     if (!secret) {
       throw new Error('JWT_ACCESS_SECRET is not configured');
@@ -33,14 +41,26 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  validate(payload: AccessTokenPayload): AuthUser {
+  async validate(payload: AccessTokenPayload): Promise<AuthUser> {
     if (!payload?.sub) {
       throw new UnauthorizedException('Token tidak valid.');
     }
+    const account = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, email: true, username: true, isSuspended: true },
+    });
+    if (!account) {
+      throw new UnauthorizedException('Pengguna tidak ditemukan.');
+    }
+    if (account.isSuspended) {
+      throw new ForbiddenException(
+        'Akun kamu sedang dinonaktifkan oleh admin website.',
+      );
+    }
     return {
-      userId: payload.sub,
-      email: payload.email,
-      username: payload.username,
+      userId: account.id,
+      email: account.email,
+      username: account.username,
     };
   }
 }

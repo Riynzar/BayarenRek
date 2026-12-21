@@ -21,6 +21,7 @@ export interface SafeUser {
   name: string;
   username: string;
   email: string;
+  systemRole?: 'USER' | 'ADMIN';
   avatarPath: string | null;
   hasPushSubscription: boolean;
   createdAt: string;

@@ -6,6 +6,7 @@ import {
   LogOut,
   Plus,
   Settings,
+  Shield,
   UserPlus,
   Users,
   Wallet,
@@ -92,17 +93,22 @@ export function AppShell({ children }: { children: ReactNode }) {
     router.push('/groups?create=1');
   };
 
+  const isSystemAdmin = user.systemRole === 'ADMIN';
+  const navItems = isSystemAdmin
+    ? [...NAV_LINKS, { href: '/admin', label: 'Admin', icon: Shield }]
+    : NAV_LINKS;
+
   return (
     <div className="min-h-screen bg-canvas pb-28 lg:pb-12">
       {/* Desktop Floating Top Pill Navbar (lg+ so 768px tablets never overflow) */}
       <header className="sticky top-4 z-40 px-4 hidden lg:block">
         <nav
           aria-label="Navigasi utama"
-          className="max-w-5xl mx-auto bg-white border-2 border-ink rounded-full shadow-brutal px-4 py-2 flex items-center justify-between gap-2 lg:gap-4"
+          className="max-w-5xl mx-auto bg-white border-2 border-ink rounded-full shadow-brutal px-4 py-2 flex items-center justify-between gap-2 xl:gap-4"
         >
           <Link
             href="/dashboard"
-            className="font-extrabold text-lg lg:text-xl tracking-tight text-ink flex items-center gap-2 pl-1.5 whitespace-nowrap shrink-0 group"
+            className="font-extrabold text-lg xl:text-xl tracking-tight text-ink flex items-center gap-2 pl-1.5 whitespace-nowrap shrink-0 group"
           >
             <span className="transition-transform duration-150 group-hover:-rotate-12 group-hover:scale-110">
               <OyenMiniIcon size={28} />
@@ -110,8 +116,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             BayarenRek!
           </Link>
 
-          <div className="flex items-center gap-1 lg:gap-1.5 shrink-0">
-            {NAV_LINKS.map((item) => {
+          <div className="flex items-center gap-1 xl:gap-1.5 shrink-0">
+            {navItems.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
               return (
@@ -119,7 +125,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`inline-flex items-center gap-1.5 lg:gap-2 px-3 lg:px-3.5 py-1.5 lg:py-2 rounded-full text-xs lg:text-sm font-bold border-2 whitespace-nowrap shrink-0 transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 xl:px-3.5 py-1.5 xl:py-2 rounded-full text-xs xl:text-sm font-bold border-2 whitespace-nowrap shrink-0 transition-colors ${
                     active
                       ? 'bg-butter border-ink text-ink shadow-brutal-sm'
                       : 'border-transparent text-slate-700 hover:bg-slate-100'
@@ -186,6 +192,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           BayarenRek!
         </Link>
         <div className="flex items-center gap-2">
+          {isSystemAdmin ? (
+            <Link
+              href="/admin"
+              aria-label="Panel Admin Website"
+              title="Panel Admin Website"
+              className={`w-9 h-9 rounded-full border-2 border-ink flex items-center justify-center shadow-brutal-sm transition-colors ${
+                isActive('/admin') ? 'bg-butter text-ink' : 'bg-lime text-ink'
+              }`}
+            >
+              <Shield className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          ) : null}
           <Link
             href="/notifications"
             aria-label="Notifikasi"

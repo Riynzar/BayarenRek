@@ -248,14 +248,19 @@ function LoginPageContent() {
               Akun Demo Cepat (Password123!)
             </p>
             <div className="flex flex-wrap gap-2">
-              {['andi@demo.com', 'abdul@demo.com', 'budi@demo.com'].map((email) => (
+              {[
+                { label: 'admin (Admin)', value: 'admin' },
+                { label: 'andi', value: 'andi@demo.com' },
+                { label: 'abdul', value: 'abdul@demo.com' },
+                { label: 'budi', value: 'budi@demo.com' },
+              ].map((demo) => (
                 <button
-                  key={email}
+                  key={demo.value}
                   type="button"
-                  onClick={() => fillDemo(email)}
+                  onClick={() => fillDemo(demo.value)}
                   className="px-2.5 py-1 text-xs font-bold border-[1.5px] border-ink rounded-lg bg-slate-50 hover:bg-lime transition-colors"
                 >
-                  {email.split('@')[0]}
+                  {demo.label}
                 </button>
               ))}
             </div>

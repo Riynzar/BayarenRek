@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -9,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { Prisma } from '@prisma/client';
+import { Prisma, SystemRole } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { CookieOptions, Response } from 'express';
@@ -34,6 +35,7 @@ export interface SafeUserView {
   name: string;
   username: string;
   email: string;
+  systemRole: SystemRole;
   avatarPath: string | null;
   hasPushSubscription: boolean;
   createdAt: Date;
@@ -146,6 +148,7 @@ export class AuthService {
     name: string;
     username: string;
     email: string;
+    systemRole?: SystemRole;
     avatarPath: string | null;
     pushSubscription?: unknown;
     createdAt: Date;
@@ -155,6 +158,7 @@ export class AuthService {
       name: user.name,
       username: user.username,
       email: user.email,
+      systemRole: user.systemRole ?? SystemRole.USER,
       avatarPath: user.avatarPath,
       hasPushSubscription: Boolean(user.pushSubscription),
       createdAt: user.createdAt,
@@ -455,6 +459,12 @@ export class AuthService {
       throw new UnauthorizedException('Email/username atau password salah.');
     }
 
+    if (user.isSuspended) {
+      throw new ForbiddenException(
+        'Akun kamu sedang dinonaktifkan oleh admin website.',
+      );
+    }
+
     const passwordMatches = await bcrypt.compare(dto.password, user.passwordHash);
     if (!passwordMatches) {
       throw new UnauthorizedException('Email/username atau password salah.');
@@ -692,6 +702,13 @@ export class AuthService {
       throw new UnauthorizedException('Refresh token sudah kedaluwarsa.');
     }
 
+    if (existing.user.isSuspended) {
+      this.clearAuthCookies(res);
+      throw new ForbiddenException(
+        'Akun kamu sedang dinonaktifkan oleh admin website.',
+      );
+    }
+
     // Rotate refresh token atomically: revoke old token and issue fresh pair in same family.
     const nextAccessToken = await this.jwtService.signAsync(
       {
@@ -765,6 +782,11 @@ export class AuthService {
     });
     if (!user) {
       throw new UnauthorizedException('Pengguna tidak ditemukan.');
+    }
+    if (user.isSuspended) {
+      throw new ForbiddenException(
+        'Akun kamu sedang dinonaktifkan oleh admin website.',
+      );
     }
     return { user: this.toSafeUser(user) };
   }
