@@ -5,9 +5,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import {
+  OyenMascot,
+  OyenMiniIcon,
+  OyenMood,
+} from '@/components/mascot/oyen-mascot';
 import { AUTH_ME_QUERY_KEY } from '@/hooks/use-auth';
 import { ApiError, apiFetch, SafeUser } from '@/lib/api';
 
@@ -40,6 +46,7 @@ type RegisterFormValues = z.infer<typeof registerSchema>;
 export default function RegisterPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [focusedField, setFocusedField] = useState<'none' | 'other' | 'password'>('none');
 
   const {
     register,
@@ -66,15 +73,40 @@ export default function RegisterPage() {
     },
   });
 
+  const hasError = Boolean(
+    errors.name || errors.username || errors.email || errors.password || registerMutation.isError,
+  );
+  let oyenMood: OyenMood = 'waving';
+  let oyenSpeech = 'Wih konco anyar! Daftar dulu yuk, rek!';
+
+  if (registerMutation.isPending) {
+    oyenMood = 'celebrate';
+    oyenSpeech = 'Bentar, lagi bikinin akunmu~';
+  } else if (focusedField === 'password') {
+    oyenMood = 'cover-eyes';
+    oyenSpeech = 'Rahasia! Oyen tutup mata sek~';
+  } else if (hasError) {
+    oyenMood = 'shocked';
+    oyenSpeech = 'Cek dulu isian yang merah ya, rek!';
+  } else if (focusedField === 'other') {
+    oyenMood = 'curious';
+    oyenSpeech = 'Isi nama & username kerenmu ya!';
+  }
+
+  const nameField = register('name');
+  const usernameField = register('username');
+  const emailField = register('email');
+  const passwordField = register('password');
+
   return (
     <main className="min-h-screen flex items-center justify-center px-4 py-10 bg-canvas">
-      <div className="w-full max-w-md space-y-6">
+      <div className="w-full max-w-md space-y-5">
         <div className="text-center space-y-2">
           <Link
             href="/"
             className="inline-flex items-center gap-2 font-extrabold text-3xl tracking-tight text-ink"
           >
-            <span className="inline-block w-4 h-4 rounded-full bg-butter border-2 border-ink" />
+            <OyenMiniIcon size={34} />
             BayarenRek!
           </Link>
           <p className="text-sm font-semibold text-slate-600">
@@ -82,7 +114,16 @@ export default function RegisterPage() {
           </p>
         </div>
 
-        <section className="brutal-card p-6 sm:p-8 bg-white space-y-5">
+        <div className="flex justify-center -mb-7 relative z-10">
+          <OyenMascot
+            mood={oyenMood}
+            size={108}
+            speech={oyenSpeech}
+            trackCursor={focusedField !== 'password'}
+          />
+        </div>
+
+        <section className="brutal-card p-6 sm:p-8 pt-9 bg-white space-y-5">
           <div className="space-y-1">
             <h1 className="text-2xl font-extrabold text-ink">Daftar Akun Baru</h1>
             <p className="text-sm text-slate-600">
@@ -107,7 +148,12 @@ export default function RegisterPage() {
                 aria-invalid={Boolean(errors.name)}
                 aria-describedby={errors.name ? 'reg-name-error' : undefined}
                 className="brutal-input"
-                {...register('name')}
+                {...nameField}
+                onFocus={() => setFocusedField('other')}
+                onBlur={(e) => {
+                  nameField.onBlur(e);
+                  setFocusedField('none');
+                }}
               />
               {errors.name ? (
                 <p
@@ -134,7 +180,12 @@ export default function RegisterPage() {
                   errors.username ? 'reg-username-error' : undefined
                 }
                 className="brutal-input"
-                {...register('username')}
+                {...usernameField}
+                onFocus={() => setFocusedField('other')}
+                onBlur={(e) => {
+                  usernameField.onBlur(e);
+                  setFocusedField('none');
+                }}
               />
               {errors.username ? (
                 <p
@@ -159,7 +210,12 @@ export default function RegisterPage() {
                 aria-invalid={Boolean(errors.email)}
                 aria-describedby={errors.email ? 'reg-email-error' : undefined}
                 className="brutal-input"
-                {...register('email')}
+                {...emailField}
+                onFocus={() => setFocusedField('other')}
+                onBlur={(e) => {
+                  emailField.onBlur(e);
+                  setFocusedField('none');
+                }}
               />
               {errors.email ? (
                 <p
@@ -186,7 +242,12 @@ export default function RegisterPage() {
                   errors.password ? 'reg-password-error' : undefined
                 }
                 className="brutal-input"
-                {...register('password')}
+                {...passwordField}
+                onFocus={() => setFocusedField('password')}
+                onBlur={(e) => {
+                  passwordField.onBlur(e);
+                  setFocusedField('none');
+                }}
               />
               {errors.password ? (
                 <p

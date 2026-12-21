@@ -13,6 +13,7 @@ import {
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/app-shell';
+import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import {
   EmptyState,
   ErrorState,
@@ -158,13 +159,25 @@ export default function FriendsPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-            Teman Patungan
-          </h1>
-          <p className="text-sm text-slate-600">
-            Cari teman pakai username atau email biar gampang diajak masuk grup.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+              Teman Patungan
+            </h1>
+            <p className="text-sm text-slate-600">
+              Cari teman pakai username atau email biar gampang diajak masuk grup.
+            </p>
+          </div>
+          <OyenMascot
+            mood={tab === 'PENDING_INCOMING' ? 'alert' : 'waving'}
+            size={84}
+            speech={
+              tab === 'PENDING_INCOMING'
+                ? 'Cek siapa yang ngajak temenan, rek!'
+                : 'Ajak koncomu patungan bareng!'
+            }
+            bubblePosition="right"
+          />
         </div>
 
         {/* Search Users Section */}

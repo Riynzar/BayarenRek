@@ -8,6 +8,7 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { AppShell } from '@/components/layout/app-shell';
+import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import { AUTH_ME_QUERY_KEY, useAuth } from '@/hooks/use-auth';
 import {
   ApiError,
@@ -192,13 +193,25 @@ export default function SettingsPage() {
   return (
     <AppShell>
       <div className="max-w-2xl space-y-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-            Pengaturan Akun
-          </h1>
-          <p className="text-sm text-slate-600">
-            Atur profil, foto avatar, dan notifikasi Web Push kamu di sini.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+              Pengaturan Akun
+            </h1>
+            <p className="text-sm text-slate-600">
+              Atur profil, foto avatar, dan notifikasi Web Push kamu di sini.
+            </p>
+          </div>
+          <OyenMascot
+            mood={user?.hasPushSubscription ? 'celebrate' : 'scanner'}
+            size={84}
+            speech={
+              user?.hasPushSubscription
+                ? 'Push aktif! Oyen siap nyolek kamu~'
+                : 'Aktifin Push biar gak lupa bayar, rek!'
+            }
+            bubblePosition="right"
+          />
         </div>
 
         {/* Avatar Section */}

@@ -1,7 +1,8 @@
 'use client';
 
-import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { ReactNode } from 'react';
+import { OyenMascot, OyenMood } from '@/components/mascot/oyen-mascot';
 import { PaginationMeta } from '@/lib/api';
 
 export function LoadingCards({ count = 3 }: { count?: number }) {
@@ -28,17 +29,23 @@ export function EmptyState({
   description,
   action,
   icon,
+  mascotMood = 'sleepy',
 }: {
   title: string;
   description: string;
   action?: ReactNode;
   icon?: ReactNode;
+  mascotMood?: OyenMood;
 }) {
   return (
     <div className="brutal-card p-8 text-center flex flex-col items-center gap-3 bg-white">
-      <div className="w-12 h-12 rounded-2xl bg-butter border-2 border-ink shadow-brutal-sm flex items-center justify-center">
-        {icon ?? <Inbox className="w-6 h-6 text-ink" aria-hidden="true" />}
-      </div>
+      {icon ? (
+        <div className="w-12 h-12 rounded-2xl bg-butter border-2 border-ink shadow-brutal-sm flex items-center justify-center">
+          {icon}
+        </div>
+      ) : (
+        <OyenMascot mood={mascotMood} size={84} />
+      )}
       <div className="space-y-1 max-w-md">
         <h3 className="font-extrabold text-lg text-ink">{title}</h3>
         <p className="text-sm text-slate-600">{description}</p>
@@ -60,10 +67,8 @@ export function ErrorState({
       role="alert"
       className="brutal-card p-6 bg-rose-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
     >
-      <div className="flex items-start gap-3">
-        <div className="w-10 h-10 shrink-0 rounded-xl bg-coral border-2 border-ink flex items-center justify-center shadow-brutal-sm">
-          <AlertTriangle className="w-5 h-5 text-ink" aria-hidden="true" />
-        </div>
+      <div className="flex items-center gap-3">
+        <OyenMascot mood="shocked" size={64} />
         <div>
           <h3 className="font-extrabold text-base text-ink">Ada kendala memuat data</h3>
           <p className="text-sm text-slate-700">{message}</p>

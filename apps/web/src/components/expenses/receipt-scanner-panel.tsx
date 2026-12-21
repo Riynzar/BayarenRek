@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ScanLine, Sparkles, Upload, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import { ApiError, apiFetch } from '@/lib/api';
 
 export interface ScannedReceiptOutput {
@@ -60,10 +61,12 @@ export function ReceiptScannerPanel({
   return (
     <section className="brutal-card p-5 bg-white space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl bg-butter border-2 border-ink flex items-center justify-center shadow-brutal-sm">
-            <ScanLine className="w-5 h-5 text-ink" aria-hidden="true" />
-          </div>
+        <div className="flex items-center gap-3">
+          <OyenMascot
+            mood={scanMutation.isPending ? 'scanner' : 'curious'}
+            size={60}
+            interactive={false}
+          />
           <div>
             <h3 className="font-extrabold text-base text-ink">
               Scan Struk Otomatis (OCR)

@@ -20,6 +20,7 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { AppShell } from '@/components/layout/app-shell';
+import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import {
   EmptyState,
   ErrorState,
@@ -284,22 +285,34 @@ export default function GroupDetailPage() {
             {/* Group Header */}
             <section className="brutal-card p-6 bg-white space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-                      {group.name}
-                    </h1>
-                    <span
-                      className={`brutal-badge ${
-                        isAdmin ? 'bg-butter' : 'bg-sky'
-                      } text-ink`}
-                    >
-                      {group.myRole}
-                    </span>
+                <div className="flex items-start gap-4">
+                  <OyenMascot
+                    mood={showCreateEvent ? 'celebrate' : 'curious'}
+                    size={80}
+                    speech={
+                      showCreateEvent
+                        ? 'Wih ada acara baru apa nih?'
+                        : `${group.members.length} anggota siap patungan!`
+                    }
+                    bubblePosition="top"
+                  />
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+                        {group.name}
+                      </h1>
+                      <span
+                        className={`brutal-badge ${
+                          isAdmin ? 'bg-butter' : 'bg-sky'
+                        } text-ink`}
+                      >
+                        {group.myRole}
+                      </span>
+                    </div>
+                    {group.description ? (
+                      <p className="text-sm text-slate-600">{group.description}</p>
+                    ) : null}
                   </div>
-                  {group.description ? (
-                    <p className="text-sm text-slate-600">{group.description}</p>
-                  ) : null}
                 </div>
 
                 {isAdmin ? (

@@ -30,6 +30,7 @@ import {
   ScannedReceiptOutput,
 } from '@/components/expenses/receipt-scanner-panel';
 import { AppShell } from '@/components/layout/app-shell';
+import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import {
   EmptyState,
   ErrorState,
@@ -342,54 +343,74 @@ export default function EventDetailPage() {
             {/* Event Header */}
             <section className="brutal-card p-6 bg-white space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-                      {event.title}
-                    </h1>
-                    <StatusBadge status={event.status} />
-                  </div>
-                  {event.description ? (
-                    <p className="text-sm text-slate-600">{event.description}</p>
-                  ) : null}
-                  <p className="text-xs font-bold text-slate-500 inline-flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-                    {formatDateId(event.eventDate)} · Grup {event.groupName}
-                  </p>
-                  {event.createdById === user?.id || event.myRole === 'ADMIN' ? (
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditTitle(event.title);
-                          setEditDesc(event.description ?? '');
-                          setEditDate(event.eventDate.slice(0, 10));
-                          setShowEditEvent((v) => !v);
-                        }}
-                        className="brutal-btn bg-white px-3 py-1.5 text-xs text-ink"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                        Edit Event
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deleteEventMutation.isPending}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `Yakin ingin menghapus event "${event.title}" beserta seluruh pengeluarannya?`,
-                            )
-                          ) {
-                            deleteEventMutation.mutate();
-                          }
-                        }}
-                        className="brutal-btn bg-coral px-3 py-1.5 text-xs text-ink"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        Hapus Event
-                      </button>
+                <div className="flex items-start gap-4">
+                  <OyenMascot
+                    mood={
+                      event.status === 'SETTLED'
+                        ? 'celebrate'
+                        : showScanner
+                          ? 'scanner'
+                          : 'curious'
+                    }
+                    size={84}
+                    speech={
+                      event.status === 'SETTLED'
+                        ? 'LUNAS KABEH, REK!!'
+                        : showScanner
+                          ? 'Oyen siap baca strukmu!'
+                          : 'Catet pengeluaran ben pas per rupiah!'
+                    }
+                    bubblePosition="top"
+                  />
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+                        {event.title}
+                      </h1>
+                      <StatusBadge status={event.status} />
                     </div>
-                  ) : null}
+                    {event.description ? (
+                      <p className="text-sm text-slate-600">{event.description}</p>
+                    ) : null}
+                    <p className="text-xs font-bold text-slate-500 inline-flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                      {formatDateId(event.eventDate)} · Grup {event.groupName}
+                    </p>
+                    {event.createdById === user?.id || event.myRole === 'ADMIN' ? (
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditTitle(event.title);
+                            setEditDesc(event.description ?? '');
+                            setEditDate(event.eventDate.slice(0, 10));
+                            setShowEditEvent((v) => !v);
+                          }}
+                          className="brutal-btn bg-white px-3 py-1.5 text-xs text-ink"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                          Edit Event
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deleteEventMutation.isPending}
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Yakin ingin menghapus event "${event.title}" beserta seluruh pengeluarannya?`,
+                              )
+                            ) {
+                              deleteEventMutation.mutate();
+                            }
+                          }}
+                          className="brutal-btn bg-coral px-3 py-1.5 text-xs text-ink"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          Hapus Event
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
 
                 <div className="flex flex-col sm:items-end gap-3">

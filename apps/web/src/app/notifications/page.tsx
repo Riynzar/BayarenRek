@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/app-shell';
 import { NotificationsListResponse } from '@/components/layout/notification-bell';
+import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import {
   EmptyState,
   ErrorState,
@@ -77,13 +78,25 @@ export default function NotificationsPage() {
     <AppShell>
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-              Notifikasi
-            </h1>
-            <p className="text-sm text-slate-600">
-              Pantau aktivitas pertemanan, pengeluaran baru, pelunasan, dan pengingat.
-            </p>
+          <div className="flex items-center gap-4">
+            <OyenMascot
+              mood={(query.data?.unreadCount ?? 0) > 0 ? 'alert' : 'sleepy'}
+              size={84}
+              speech={
+                (query.data?.unreadCount ?? 0) > 0
+                  ? `Ada ${query.data?.unreadCount} notif anyar, rek!`
+                  : 'Sepi nih... Oyen merem bentar zZz'
+              }
+              bubblePosition="top"
+            />
+            <div className="space-y-1">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+                Notifikasi
+              </h1>
+              <p className="text-sm text-slate-600">
+                Pantau aktivitas pertemanan, pengeluaran baru, pelunasan, dan pengingat.
+              </p>
+            </div>
           </div>
           {(query.data?.unreadCount ?? 0) > 0 ? (
             <button

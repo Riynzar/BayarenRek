@@ -5,9 +5,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, LogIn } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import {
+  OyenMascot,
+  OyenMiniIcon,
+  OyenMood,
+} from '@/components/mascot/oyen-mascot';
 import { AUTH_ME_QUERY_KEY } from '@/hooks/use-auth';
 import { ApiError, apiFetch, SafeUser } from '@/lib/api';
 
@@ -21,6 +27,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [focusedField, setFocusedField] = useState<'none' | 'email' | 'password'>('none');
 
   const {
     register,
@@ -53,15 +60,36 @@ export default function LoginPage() {
     setValue('password', 'Password123!', { shouldValidate: true });
   };
 
+  const hasError = Boolean(errors.email || errors.password || loginMutation.isError);
+  let oyenMood: OyenMood = 'curious';
+  let oyenSpeech = 'Masuk sek rek, Oyen jagain patunganmu!';
+
+  if (loginMutation.isPending) {
+    oyenMood = 'celebrate';
+    oyenSpeech = 'Gass, bentar lagi masuk~';
+  } else if (focusedField === 'password') {
+    oyenMood = 'cover-eyes';
+    oyenSpeech = 'Gak ngintip passwordmu kok, rek!';
+  } else if (hasError) {
+    oyenMood = 'shocked';
+    oyenSpeech = 'Eh, cek lagi email atau passwordmu!';
+  } else if (focusedField === 'email') {
+    oyenMood = 'curious';
+    oyenSpeech = 'Ketik email akunmu di sini ya~';
+  }
+
+  const emailField = register('email');
+  const passwordField = register('password');
+
   return (
     <main className="min-h-screen flex items-center justify-center px-4 py-10 bg-canvas">
-      <div className="w-full max-w-md space-y-6">
+      <div className="w-full max-w-md space-y-5">
         <div className="text-center space-y-2">
           <Link
             href="/"
             className="inline-flex items-center gap-2 font-extrabold text-3xl tracking-tight text-ink"
           >
-            <span className="inline-block w-4 h-4 rounded-full bg-butter border-2 border-ink" />
+            <OyenMiniIcon size={34} />
             BayarenRek!
           </Link>
           <p className="text-sm font-semibold text-slate-600">
@@ -69,7 +97,17 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <section className="brutal-card p-6 sm:p-8 bg-white space-y-5">
+        {/* Interactive Pixel Orange Cat perched above login card */}
+        <div className="flex justify-center -mb-7 relative z-10">
+          <OyenMascot
+            mood={oyenMood}
+            size={112}
+            speech={oyenSpeech}
+            trackCursor={focusedField !== 'password'}
+          />
+        </div>
+
+        <section className="brutal-card p-6 sm:p-8 pt-9 bg-white space-y-5">
           <div className="space-y-1">
             <h1 className="text-2xl font-extrabold text-ink">Masuk Akun</h1>
             <p className="text-sm text-slate-600">
@@ -94,7 +132,12 @@ export default function LoginPage() {
                 aria-invalid={Boolean(errors.email)}
                 aria-describedby={errors.email ? 'login-email-error' : undefined}
                 className="brutal-input"
-                {...register('email')}
+                {...emailField}
+                onFocus={() => setFocusedField('email')}
+                onBlur={(e) => {
+                  emailField.onBlur(e);
+                  setFocusedField('none');
+                }}
               />
               {errors.email ? (
                 <p
@@ -121,7 +164,12 @@ export default function LoginPage() {
                   errors.password ? 'login-password-error' : undefined
                 }
                 className="brutal-input"
-                {...register('password')}
+                {...passwordField}
+                onFocus={() => setFocusedField('password')}
+                onBlur={(e) => {
+                  passwordField.onBlur(e);
+                  setFocusedField('none');
+                }}
               />
               {errors.password ? (
                 <p

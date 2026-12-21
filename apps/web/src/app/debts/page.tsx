@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/app-shell';
+import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import {
   EmptyState,
   ErrorState,
@@ -253,18 +254,45 @@ export default function DebtsPage() {
       : 0;
 
   const data = debtsQuery.data;
+  const hasOffsetChance = Boolean(data?.people.some((p) => p.canOffset));
+  const debtsMood = !data
+    ? 'curious'
+    : data.summary.totalIOwe === 0 && data.summary.totalOwedToMe === 0
+      ? 'celebrate'
+      : hasOffsetChance
+        ? 'derp'
+        : data.summary.totalIOwe > 0
+          ? 'begging'
+          : 'celebrate';
+  const debtsSpeech = !data
+    ? 'Oyen lagi hitung utangmu sek...'
+    : data.summary.totalIOwe === 0 && data.summary.totalOwedToMe === 0
+      ? 'Lunas kabeh, rek! Dompet ayem~'
+      : hasOffsetChance
+        ? 'Wih bisa Offset silang nih, klik aja rek!'
+        : data.summary.totalIOwe > 0
+          ? `Utangmu ${formatRupiah(data.summary.totalIOwe)}, bayaren yuk rek!`
+          : 'Asyik, tinggal nunggu konco bayar nih!';
 
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-            Utang Saya
-          </h1>
-          <p className="text-sm text-slate-600">
-            Ringkasan semua utang &amp; piutang lintas grup, pelunasan transfer, dan
-            potong utang silang (Offset).
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+              Utang Saya
+            </h1>
+            <p className="text-sm text-slate-600">
+              Ringkasan semua utang &amp; piutang lintas grup, pelunasan transfer, dan
+              potong utang silang (Offset).
+            </p>
+          </div>
+          <OyenMascot
+            mood={debtsMood}
+            size={88}
+            speech={debtsSpeech}
+            bubblePosition="right"
+          />
         </div>
 
         {debtsQuery.isLoading ? (

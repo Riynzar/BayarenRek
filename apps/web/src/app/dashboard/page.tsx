@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Plus, UserPlus, Users, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/app-shell';
+import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import {
   EmptyState,
   ErrorState,
@@ -47,23 +48,42 @@ export default function DashboardPage() {
     queryFn: () => apiFetch<DashboardDebtsSummary>('/debts'),
   });
 
+  const totalIOwe = debtsQuery.data?.summary.totalIOwe ?? 0;
+  const totalOwedToMe = debtsQuery.data?.summary.totalOwedToMe ?? 0;
+  const dashboardMood =
+    totalIOwe > 0 ? 'begging' : totalOwedToMe > 0 ? 'celebrate' : 'derp';
+  const dashboardSpeech =
+    totalIOwe > 0
+      ? `Rek, ada utang ${formatRupiah(totalIOwe)} nih. Bayaren yuk!`
+      : totalOwedToMe > 0
+        ? 'Mantap! Kamu rajin nalangi konco, rek!'
+        : 'Aman kabeh! Belum ada utang aktif~';
+
   return (
     <AppShell>
       <div className="space-y-6">
-        <section className="brutal-card p-6 sm:p-8 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">
-              BayarenRek! · Tak Talangi Sek, Tapi Bayaren Rek!
-            </p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-              Halo, {user?.name ?? 'Rek'}!
-            </h1>
-            <p className="text-sm text-slate-600 max-w-xl">
-              Pantau patungan aktif, cek siapa yang perlu kamu bayar, atau bikin grup
-              baru buat acara berikutnya.
-            </p>
+        <section className="brutal-card p-6 sm:p-8 bg-white flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 flex-1">
+            <OyenMascot
+              mood={dashboardMood}
+              size={96}
+              speech={dashboardSpeech}
+              bubblePosition="top"
+            />
+            <div className="space-y-1.5">
+              <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">
+                BayarenRek! · Tak Talangi Sek, Tapi Bayaren Rek!
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+                Halo, {user?.name ?? 'Rek'}!
+              </h1>
+              <p className="text-sm text-slate-600 max-w-xl">
+                Pantau patungan aktif, cek siapa yang perlu kamu bayar, atau bikin grup
+                baru buat acara berikutnya.
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 shrink-0">
             <Link
               href="/groups?create=1"
               className="brutal-btn bg-butter px-4 py-2.5 text-sm text-ink"

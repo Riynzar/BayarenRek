@@ -17,6 +17,7 @@ import {
   NotificationBell,
   useUnreadNotificationsPreview,
 } from '@/components/layout/notification-bell';
+import { OyenMascot, OyenMiniIcon } from '@/components/mascot/oyen-mascot';
 import { useAuth } from '@/hooks/use-auth';
 import { getProtectedFileUrl } from '@/lib/api';
 import { getInitials } from '@/lib/format';
@@ -44,9 +45,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (isLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="brutal-card px-6 py-5 bg-white flex items-center gap-3">
-          <div className="w-5 h-5 rounded-full border-2 border-ink border-t-butter animate-spin" />
-          <span className="font-bold text-ink">Lagi ngecek sesi kamu sek...</span>
+        <div className="brutal-card px-6 py-5 bg-white flex flex-col items-center gap-3">
+          <OyenMascot mood="curious" size={76} interactive={false} />
+          <div className="flex items-center gap-2.5">
+            <div className="w-4 h-4 rounded-full border-2 border-ink border-t-butter animate-spin" />
+            <span className="font-bold text-sm text-ink">
+              Oyen lagi ngecek sesi kamu sek...
+            </span>
+          </div>
         </div>
       </div>
     );
@@ -65,9 +71,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <Link
             href="/dashboard"
-            className="font-extrabold text-lg lg:text-xl tracking-tight text-ink flex items-center gap-2 pl-1.5 whitespace-nowrap shrink-0"
+            className="font-extrabold text-lg lg:text-xl tracking-tight text-ink flex items-center gap-2 pl-1.5 whitespace-nowrap shrink-0 group"
           >
-            <span className="inline-block w-3.5 h-3.5 rounded-full bg-butter border-2 border-ink shrink-0" />
+            <span className="transition-transform duration-150 group-hover:-rotate-12 group-hover:scale-110">
+              <OyenMiniIcon size={28} />
+            </span>
             BayarenRek!
           </Link>
 
@@ -135,7 +143,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           href="/dashboard"
           className="font-extrabold text-lg tracking-tight text-ink flex items-center gap-2"
         >
-          <span className="inline-block w-3 h-3 rounded-full bg-butter border-2 border-ink" />
+          <OyenMiniIcon size={26} />
           BayarenRek!
         </Link>
         <div className="flex items-center gap-2">
