@@ -25,6 +25,7 @@ import {
   FriendPickerDropdown,
   FriendPickerOption,
 } from '@/components/groups/friend-picker-dropdown';
+import { UserInviteAutocomplete } from '@/components/groups/user-invite-autocomplete';
 import { AppShell, FAB_ACTION_EVENT } from '@/components/layout/app-shell';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -129,7 +130,6 @@ export default function GroupDetailPage() {
   const [showEditGroup, setShowEditGroup] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
-  const [memberIdentifier, setMemberIdentifier] = useState('');
   const [addingFriendId, setAddingFriendId] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<
     | null
@@ -301,7 +301,6 @@ export default function GroupDetailPage() {
     },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['group', groupId] });
-      setMemberIdentifier('');
       setAddingFriendId(null);
       if (res.invitationPending) {
         toast.info(
@@ -383,6 +382,9 @@ export default function GroupDetailPage() {
   const group = groupQuery.data;
   const isAdmin = group?.myRole === 'ADMIN';
   const existingMemberIds = new Set(group?.members.map((m) => m.userId) ?? []);
+  const pendingInviteeIds = new Set(
+    group?.pendingInvitations?.map((inv) => inv.invitee.id) ?? [],
+  );
   const availableFriends = (friendsQuery.data?.data ?? []).filter(
     (f) => !existingMemberIds.has(f.user.id),
   );
@@ -972,35 +974,17 @@ export default function GroupDetailPage() {
                         />
                       ) : null}
 
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          if (memberIdentifier.trim()) {
-                            addMemberMutation.mutate({
-                              identifier: memberIdentifier.trim(),
-                            });
-                          }
-                        }}
-                        className="flex gap-2"
-                      >
-                        <input
-                          type="text"
-                          aria-label="Tambah lewat username atau email persis"
-                          value={memberIdentifier}
-                          onChange={(e) => setMemberIdentifier(e.target.value)}
-                          placeholder="Username / email persis"
-                          className="brutal-input py-2 text-xs flex-1"
-                        />
-                        <button
-                          type="submit"
-                          disabled={
-                            !memberIdentifier.trim() || addMemberMutation.isPending
-                          }
-                          className="brutal-btn bg-butter px-3 py-2 text-xs text-ink"
-                        >
-                          Undang
-                        </button>
-                      </form>
+                      <UserInviteAutocomplete
+                        existingMemberIds={existingMemberIds}
+                        pendingInviteeIds={pendingInviteeIds}
+                        isPending={addMemberMutation.isPending}
+                        onAddByUserId={(userId) =>
+                          addMemberMutation.mutate({ userId })
+                        }
+                        onInviteByIdentifier={(identifier) =>
+                          addMemberMutation.mutate({ identifier })
+                        }
+                      />
                       <p className="text-[11px] text-slate-600 leading-relaxed">
                         Teman yang sudah terhubung langsung masuk grup. Pengguna
                         yang belum berteman akan menerima{' '}

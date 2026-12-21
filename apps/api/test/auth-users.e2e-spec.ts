@@ -509,6 +509,23 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
         hasNextPage: false,
         hasPrevPage: false,
       });
+
+      // Leading @ prefix and display-name partial match also work without leaking email
+      await createAuthedUser(ctx.app, {
+        name: 'Budi Santoso',
+        username: 'mas_santoso',
+        email: 'santoso@example.com',
+      });
+      const atRes = await agent.get('/users/search?q=%40abdul');
+      expect(atRes.status).toBe(200);
+      expect(atRes.body.data).toHaveLength(1);
+      expect(atRes.body.data[0].username).toBe('abdul');
+
+      const nameRes = await agent.get('/users/search?q=Budi');
+      expect(nameRes.status).toBe(200);
+      expect(nameRes.body.data).toHaveLength(1);
+      expect(nameRes.body.data[0].username).toBe('mas_santoso');
+      expect(nameRes.body.data[0].email).toBeUndefined();
     });
 
     it('handles avatar upload validation (201/200 valid, 401 no auth, 400 non-image, 413 >2MB) and protected streaming', async () => {

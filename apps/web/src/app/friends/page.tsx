@@ -230,7 +230,7 @@ function FriendsPageContent() {
                   setSearchQ(e.target.value);
                   setSearchPage(1);
                 }}
-                placeholder="Ketik minimal 2 huruf username atau email (misal: abdul)"
+                placeholder="Ketik minimal 2 huruf nama, username, atau email (misal: abdul)"
                 className="brutal-input pl-10"
               />
             </div>

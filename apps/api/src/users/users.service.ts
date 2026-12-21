@@ -25,14 +25,17 @@ export class UsersService {
   async searchUsers(callerId: string, query: SearchUsersQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
-    const q = (query.q ?? '').trim();
+    const rawQ = (query.q ?? '').trim();
+    const q = rawQ.startsWith('@') ? rawQ.slice(1).trim() : rawQ;
 
     const where: Prisma.UserWhereInput = {
       id: { not: callerId },
+      isSuspended: false,
       ...(q
         ? {
             OR: [
               { username: { contains: q, mode: 'insensitive' } },
+              { name: { contains: q, mode: 'insensitive' } },
               { email: { contains: q, mode: 'insensitive' } },
             ],
           }
@@ -69,8 +72,23 @@ export class UsersService {
       ),
     );
 
+    const lowerQ = q.toLowerCase();
+    const rankedUsers = lowerQ
+      ? [...users].sort((a, b) => {
+          const score = (u: { username: string; name: string }) => {
+            const un = u.username.toLowerCase();
+            const nm = u.name.toLowerCase();
+            if (un === lowerQ || nm === lowerQ) return 0;
+            if (un.startsWith(lowerQ)) return 1;
+            if (nm.startsWith(lowerQ)) return 2;
+            return 3;
+          };
+          return score(a) - score(b) || a.username.localeCompare(b.username);
+        })
+      : users;
+
     // Privacy rule: non-friends ONLY expose id, name, username, avatarPath (never email).
-    const data = users.map((u) => {
+    const data = rankedUsers.map((u) => {
       if (friendIds.has(u.id)) {
         return {
           id: u.id,
