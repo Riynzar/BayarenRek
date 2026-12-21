@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Calendar, Plus, Search, Users, X } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/state-blocks';
 import { useAuth } from '@/hooks/use-auth';
 import { ApiError, apiFetch, PaginatedResponse } from '@/lib/api';
+import { scrollToFormAndFocus } from '@/lib/scroll';
 
 interface GroupListItem {
   id: string;
@@ -52,10 +53,34 @@ function GroupsContent() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
+  const [highlightCreateForm, setHighlightCreateForm] = useState(false);
+
+  const createGroupAnchorRef = useRef<HTMLElement>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const openAndScrollToCreateGroup = () => {
+    setShowCreate(true);
+    setHighlightCreateForm(true);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightCreateForm(false);
+    }, 950);
+    scrollToFormAndFocus(() => createGroupAnchorRef.current, 'group-name', 92);
+  };
 
   useEffect(() => {
     if (searchParams.get('create') === '1') {
-      setShowCreate(true);
+      openAndScrollToCreateGroup();
     }
   }, [searchParams]);
 
@@ -129,13 +154,24 @@ function GroupsContent() {
           </div>
           <button
             type="button"
-            onClick={() => setShowCreate((prev) => !prev)}
-            className="brutal-btn bg-butter px-4 py-2.5 text-sm text-ink self-start sm:self-auto"
+            aria-expanded={showCreate}
+            onClick={() => {
+              if (showCreate) {
+                setShowCreate(false);
+              } else {
+                openAndScrollToCreateGroup();
+              }
+            }}
+            className={`brutal-btn px-4 py-2.5 text-sm self-start sm:self-auto transition-colors ${
+              showCreate
+                ? 'bg-red-600 text-white hover:bg-red-700'
+                : 'bg-butter text-ink'
+            }`}
           >
             {showCreate ? (
               <>
                 <X className="w-4 h-4" aria-hidden="true" />
-                Tutup Form
+                Batalkan
               </>
             ) : (
               <>
@@ -147,7 +183,12 @@ function GroupsContent() {
         </div>
 
         {showCreate ? (
-          <section className="brutal-card p-5 sm:p-6 bg-white space-y-4">
+          <section
+            ref={createGroupAnchorRef}
+            className={`brutal-card p-5 sm:p-6 bg-white space-y-4 scroll-mt-24 transition-all duration-300 ${
+              highlightCreateForm ? 'ring-4 ring-butter' : ''
+            }`}
+          >
             <h2 className="font-extrabold text-lg text-ink">Buat Grup Baru</h2>
             <form
               onSubmit={handleSubmit((values) => createMutation.mutate(values))}
@@ -255,7 +296,7 @@ function GroupsContent() {
             action={
               <button
                 type="button"
-                onClick={() => setShowCreate(true)}
+                onClick={openAndScrollToCreateGroup}
                 className="brutal-btn bg-butter px-5 py-2.5 text-sm text-ink"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />

@@ -37,6 +37,7 @@ import {
   PaginatedResponse,
 } from '@/lib/api';
 import { formatDateId, formatRupiah, getInitials } from '@/lib/format';
+import { scrollToFormAndFocus } from '@/lib/scroll';
 
 interface GroupMemberItem {
   id: string;
@@ -90,49 +91,6 @@ const createEventSchema = z.object({
 
 type CreateEventForm = z.infer<typeof createEventSchema>;
 
-function smoothScrollToElement(el: HTMLElement, topOffset = 96) {
-  if (typeof window === 'undefined') {
-    return;
-  }
-  const prefersReduced = window.matchMedia?.(
-    '(prefers-reduced-motion: reduce)',
-  ).matches;
-
-  const targetY = Math.max(
-    0,
-    el.getBoundingClientRect().top + window.scrollY - topOffset,
-  );
-
-  if (prefersReduced) {
-    window.scrollTo({ top: targetY, behavior: 'auto' });
-    return;
-  }
-
-  const startY = window.scrollY;
-  const distance = targetY - startY;
-  if (Math.abs(distance) < 2) {
-    return;
-  }
-
-  const duration = Math.min(620, Math.max(360, Math.abs(distance) * 0.7));
-  const startTime = performance.now();
-
-  const step = (now: number) => {
-    const elapsed = now - startTime;
-    const t = Math.min(1, elapsed / duration);
-    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    window.scrollTo({
-      top: startY + distance * eased,
-      behavior: 'instant' as ScrollBehavior,
-    });
-    if (t < 1) {
-      window.requestAnimationFrame(step);
-    }
-  };
-
-  window.requestAnimationFrame(step);
-}
-
 export default function GroupDetailPage() {
   const params = useParams<{ groupId: string }>();
   const groupId = params.groupId;
@@ -157,6 +115,7 @@ export default function GroupDetailPage() {
   const [selectedFriendId, setSelectedFriendId] = useState('');
 
   const createEventAnchorRef = useRef<HTMLDivElement>(null);
+  const editGroupFormRef = useRef<HTMLDivElement>(null);
   const highlightTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -177,18 +136,7 @@ export default function GroupDetailPage() {
       setHighlightCreateForm(false);
     }, 950);
 
-    // Wait for form mount if closed, then smoothly glide up and focus title input.
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        if (createEventAnchorRef.current) {
-          smoothScrollToElement(createEventAnchorRef.current, 92);
-        }
-        const titleInput = document.getElementById('event-title');
-        if (titleInput instanceof HTMLInputElement) {
-          titleInput.focus({ preventScroll: true });
-        }
-      });
-    });
+    scrollToFormAndFocus(() => createEventAnchorRef.current, 'event-title', 92);
   };
 
   const groupQuery = useQuery({
@@ -399,15 +347,38 @@ export default function GroupDetailPage() {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
+                      aria-expanded={showEditGroup}
                       onClick={() => {
-                        setEditName(group.name);
-                        setEditDesc(group.description ?? '');
-                        setShowEditGroup((v) => !v);
+                        if (showEditGroup) {
+                          setShowEditGroup(false);
+                        } else {
+                          setEditName(group.name);
+                          setEditDesc(group.description ?? '');
+                          setShowEditGroup(true);
+                          scrollToFormAndFocus(
+                            () => editGroupFormRef.current,
+                            'edit-group-name',
+                            110,
+                          );
+                        }
                       }}
-                      className="brutal-btn bg-white px-3.5 py-2 text-xs text-ink"
+                      className={`brutal-btn px-3.5 py-2 text-xs transition-colors ${
+                        showEditGroup
+                          ? 'bg-red-600 text-white hover:bg-red-700'
+                          : 'bg-white text-ink'
+                      }`}
                     >
-                      <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                      Edit Grup
+                      {showEditGroup ? (
+                        <>
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          Batalkan
+                        </>
+                      ) : (
+                        <>
+                          <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                          Edit Grup
+                        </>
+                      )}
                     </button>
                     <button
                       type="button"
@@ -431,7 +402,10 @@ export default function GroupDetailPage() {
               </div>
 
               {showEditGroup && isAdmin ? (
-                <div className="pt-4 border-t-2 border-dashed border-slate-200 space-y-3">
+                <div
+                  ref={editGroupFormRef}
+                  className="pt-4 border-t-2 border-dashed border-slate-200 space-y-3"
+                >
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <label htmlFor="edit-group-name" className="text-xs font-bold">

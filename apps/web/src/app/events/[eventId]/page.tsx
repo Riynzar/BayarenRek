@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   EditableExpenseData,
@@ -47,6 +47,7 @@ import {
 } from '@/lib/api';
 import { triggerLunasConfetti } from '@/lib/confetti';
 import { formatDateId, formatRupiah } from '@/lib/format';
+import { scrollToFormAndFocus } from '@/lib/scroll';
 
 interface EventDetail {
   id: string;
@@ -161,6 +162,47 @@ export default function EventDetailPage() {
   const [editTitle, setEditTitle] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editDate, setEditDate] = useState('');
+  const [highlightPanel, setHighlightPanel] = useState<
+    'none' | 'expense' | 'scanner'
+  >('none');
+
+  const scannerAnchorRef = useRef<HTMLDivElement>(null);
+  const expenseFormAnchorRef = useRef<HTMLDivElement>(null);
+  const editEventFormRef = useRef<HTMLFormElement>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const flashPanel = (panel: 'expense' | 'scanner') => {
+    setHighlightPanel(panel);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightPanel('none');
+    }, 950);
+  };
+
+  const openAndScrollToExpenseForm = () => {
+    setShowScanner(false);
+    setShowAddForm(true);
+    flashPanel('expense');
+    scrollToFormAndFocus(() => expenseFormAnchorRef.current, 'exp-title', 92);
+  };
+
+  const openAndScrollToScanner = () => {
+    setEditingExpense(null);
+    setShowAddForm(false);
+    setShowScanner(true);
+    flashPanel('scanner');
+    scrollToFormAndFocus(() => scannerAnchorRef.current, undefined, 92);
+  };
 
   const eventQuery = useQuery({
     queryKey: ['event', eventId],
@@ -380,16 +422,39 @@ export default function EventDetailPage() {
                       <div className="flex flex-wrap gap-2 pt-2">
                         <button
                           type="button"
+                          aria-expanded={showEditEvent}
                           onClick={() => {
-                            setEditTitle(event.title);
-                            setEditDesc(event.description ?? '');
-                            setEditDate(event.eventDate.slice(0, 10));
-                            setShowEditEvent((v) => !v);
+                            if (showEditEvent) {
+                              setShowEditEvent(false);
+                            } else {
+                              setEditTitle(event.title);
+                              setEditDesc(event.description ?? '');
+                              setEditDate(event.eventDate.slice(0, 10));
+                              setShowEditEvent(true);
+                              scrollToFormAndFocus(
+                                () => editEventFormRef.current,
+                                'edit-event-title',
+                                110,
+                              );
+                            }
                           }}
-                          className="brutal-btn bg-white px-3 py-1.5 text-xs text-ink"
+                          className={`brutal-btn px-3 py-1.5 text-xs transition-colors ${
+                            showEditEvent
+                              ? 'bg-red-600 text-white hover:bg-red-700'
+                              : 'bg-white text-ink'
+                          }`}
                         >
-                          <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                          Edit Event
+                          {showEditEvent ? (
+                            <>
+                              <X className="w-3.5 h-3.5" aria-hidden="true" />
+                              Batalkan
+                            </>
+                          ) : (
+                            <>
+                              <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                              Edit Event
+                            </>
+                          )}
                         </button>
                         <button
                           type="button"
@@ -427,28 +492,63 @@ export default function EventDetailPage() {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
+                      aria-expanded={showScanner}
                       onClick={() => {
-                        setEditingExpense(null);
-                        setShowAddForm(false);
-                        setShowScanner((v) => !v);
+                        if (showScanner) {
+                          setShowScanner(false);
+                        } else {
+                          openAndScrollToScanner();
+                        }
                       }}
-                      className="brutal-btn bg-lime px-3.5 py-2 text-xs sm:text-sm text-ink whitespace-nowrap"
+                      className={`brutal-btn px-3.5 py-2 text-xs sm:text-sm whitespace-nowrap transition-colors ${
+                        showScanner
+                          ? 'bg-red-600 text-white hover:bg-red-700'
+                          : 'bg-lime text-ink'
+                      }`}
                     >
-                      <ScanLine className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      Scan Struk
+                      {showScanner ? (
+                        <>
+                          <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          Batalkan
+                        </>
+                      ) : (
+                        <>
+                          <ScanLine className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          Scan Struk
+                        </>
+                      )}
                     </button>
                     <button
                       type="button"
+                      aria-expanded={showAddForm || Boolean(editingExpense)}
                       onClick={() => {
-                        setEditingExpense(null);
-                        setScannedData(null);
-                        setShowScanner(false);
-                        setShowAddForm((v) => !v);
+                        if (showAddForm || editingExpense) {
+                          setShowAddForm(false);
+                          setEditingExpense(null);
+                          setScannedData(null);
+                        } else {
+                          setEditingExpense(null);
+                          setScannedData(null);
+                          openAndScrollToExpenseForm();
+                        }
                       }}
-                      className="brutal-btn bg-butter px-3.5 py-2 text-xs sm:text-sm text-ink whitespace-nowrap"
+                      className={`brutal-btn px-3.5 py-2 text-xs sm:text-sm whitespace-nowrap transition-colors ${
+                        showAddForm || editingExpense
+                          ? 'bg-red-600 text-white hover:bg-red-700'
+                          : 'bg-butter text-ink'
+                      }`}
                     >
-                      <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      Catat Pengeluaran
+                      {showAddForm || editingExpense ? (
+                        <>
+                          <X className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          Batalkan
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          Catat Pengeluaran
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>
@@ -456,6 +556,7 @@ export default function EventDetailPage() {
 
               {showEditEvent ? (
                 <form
+                  ref={editEventFormRef}
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (editTitle.trim().length < 2) {
@@ -537,38 +638,58 @@ export default function EventDetailPage() {
 
             {/* OCR Receipt Scanner Panel */}
             {showScanner ? (
-              <ReceiptScannerPanel
-                onScanned={(result) => {
-                  setScannedData(result);
-                  setShowScanner(false);
-                  setEditingExpense(null);
-                  setShowAddForm(true);
-                }}
-                onClose={() => setShowScanner(false)}
-              />
+              <div
+                ref={scannerAnchorRef}
+                className={`rounded-2xl scroll-mt-24 transition-all duration-300 ${
+                  highlightPanel === 'scanner' ? 'ring-4 ring-lime' : ''
+                }`}
+              >
+                <ReceiptScannerPanel
+                  onScanned={(result) => {
+                    setScannedData(result);
+                    setShowScanner(false);
+                    setEditingExpense(null);
+                    setShowAddForm(true);
+                    flashPanel('expense');
+                    scrollToFormAndFocus(
+                      () => expenseFormAnchorRef.current,
+                      'exp-title',
+                      92,
+                    );
+                  }}
+                  onClose={() => setShowScanner(false)}
+                />
+              </div>
             ) : null}
 
             {/* Add / Edit Expense Form */}
             {showAddForm || editingExpense ? (
-              <ExpenseForm
-                key={editingExpense?.id ?? (scannedData ? 'scanned' : 'new')}
-                eventId={eventId}
-                members={event.members}
-                defaultPaidById={user?.id ?? event.members[0]?.userId ?? ''}
-                editingExpense={editingExpense}
-                initialScanData={scannedData}
-                onSuccess={() => {
-                  setShowAddForm(false);
-                  setEditingExpense(null);
-                  setScannedData(null);
-                  invalidateEventData();
-                }}
-                onCancel={() => {
-                  setShowAddForm(false);
-                  setEditingExpense(null);
-                  setScannedData(null);
-                }}
-              />
+              <div
+                ref={expenseFormAnchorRef}
+                className={`rounded-2xl scroll-mt-24 transition-all duration-300 ${
+                  highlightPanel === 'expense' ? 'ring-4 ring-butter' : ''
+                }`}
+              >
+                <ExpenseForm
+                  key={editingExpense?.id ?? (scannedData ? 'scanned' : 'new')}
+                  eventId={eventId}
+                  members={event.members}
+                  defaultPaidById={user?.id ?? event.members[0]?.userId ?? ''}
+                  editingExpense={editingExpense}
+                  initialScanData={scannedData}
+                  onSuccess={() => {
+                    setShowAddForm(false);
+                    setEditingExpense(null);
+                    setScannedData(null);
+                    invalidateEventData();
+                  }}
+                  onCancel={() => {
+                    setShowAddForm(false);
+                    setEditingExpense(null);
+                    setScannedData(null);
+                  }}
+                />
+              </div>
             ) : null}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -648,7 +769,7 @@ export default function EventDetailPage() {
                     action={
                       <button
                         type="button"
-                        onClick={() => setShowAddForm(true)}
+                        onClick={openAndScrollToExpenseForm}
                         className="brutal-btn bg-butter px-4 py-2 text-sm text-ink"
                       >
                         <Plus className="w-4 h-4" aria-hidden="true" />
@@ -771,6 +892,11 @@ export default function EventDetailPage() {
                                       : 'Edit pengeluaran'
                                   }
                                   onClick={() => {
+                                    if (editingExpense?.id === exp.id) {
+                                      setEditingExpense(null);
+                                      return;
+                                    }
+                                    setShowScanner(false);
                                     setShowAddForm(false);
                                     setEditingExpense({
                                       id: exp.id,
@@ -791,11 +917,30 @@ export default function EventDetailPage() {
                                         assignedUserIds: it.assignedUserIds,
                                       })),
                                     });
+                                    flashPanel('expense');
+                                    scrollToFormAndFocus(
+                                      () => expenseFormAnchorRef.current,
+                                      'exp-title',
+                                      92,
+                                    );
                                   }}
-                                  className="brutal-btn bg-white px-3 py-1.5 text-xs text-ink"
+                                  className={`brutal-btn px-3 py-1.5 text-xs transition-colors ${
+                                    editingExpense?.id === exp.id
+                                      ? 'bg-red-600 text-white hover:bg-red-700'
+                                      : 'bg-white text-ink'
+                                  }`}
                                 >
-                                  <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                                  Edit
+                                  {editingExpense?.id === exp.id ? (
+                                    <>
+                                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                      Batalkan
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                                      Edit
+                                    </>
+                                  )}
                                 </button>
                                 <button
                                   type="button"

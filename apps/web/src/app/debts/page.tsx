@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/app-shell';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
@@ -26,6 +26,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { ApiError, apiFetch, getProtectedFileUrl } from '@/lib/api';
 import { triggerLunasConfetti } from '@/lib/confetti';
 import { formatDateId, formatRupiah, getInitials } from '@/lib/format';
+import { scrollToFormAndFocus } from '@/lib/scroll';
 
 interface DebtOriginItem {
   direction: 'I_OWE' | 'OWED_TO_ME';
@@ -106,6 +107,29 @@ export default function DebtsPage() {
 
   // Proof preview toggle
   const [previewProofId, setPreviewProofId] = useState<string | null>(null);
+  const [highlightPanel, setHighlightPanel] = useState<'none' | 'transfer' | 'offset'>('none');
+
+  const transferFormRef = useRef<HTMLElement>(null);
+  const offsetFormRef = useRef<HTMLElement>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const flashPanel = (panel: 'transfer' | 'offset') => {
+    setHighlightPanel(panel);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightPanel('none');
+    }, 950);
+  };
 
   const debtsQuery = useQuery({
     queryKey: ['debts'],
@@ -221,22 +245,30 @@ export default function DebtsPage() {
   });
 
   const openOffsetModal = (person: PersonDebt) => {
+    if (offsetPerson?.user.id === person.user.id) {
+      setOffsetPerson(null);
+      return;
+    }
     const iOwe = person.items.filter(
       (i) => i.direction === 'I_OWE' && i.remainingAmount > 0,
     );
     const owedToMe = person.items.filter(
       (i) => i.direction === 'OWED_TO_ME' && i.remainingAmount > 0,
     );
-    let bestSrc = iOwe[0];
-    let bestTgt = owedToMe.find((t) => t.eventId !== bestSrc?.eventId) ?? owedToMe[0];
+    const bestSrc = iOwe[0];
+    const bestTgt =
+      owedToMe.find((t) => t.eventId !== bestSrc?.eventId) ?? owedToMe[0];
     if (bestSrc && bestTgt) {
       const cap = Math.min(bestSrc.remainingAmount, bestTgt.remainingAmount);
       setSourceEventId(bestSrc.eventId);
       setTargetEventId(bestTgt.eventId);
       setOffsetAmount(String(cap));
     }
+    setTransferTarget(null);
     setOffsetNote('');
     setOffsetPerson(person);
+    flashPanel('offset');
+    scrollToFormAndFocus(() => offsetFormRef.current, 'offset-amount', 92);
   };
 
   const selectedSourceItem = offsetPerson?.items.find(
@@ -492,7 +524,12 @@ export default function DebtsPage() {
 
             {/* Transfer Form Modal/Card */}
             {transferTarget ? (
-              <section className="brutal-card p-5 sm:p-6 bg-white space-y-4">
+              <section
+                ref={transferFormRef}
+                className={`brutal-card p-5 sm:p-6 bg-white space-y-4 scroll-mt-24 transition-all duration-300 ${
+                  highlightPanel === 'transfer' ? 'ring-4 ring-butter' : ''
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-lg font-extrabold text-ink">
                     Bayar Transfer ke {transferTarget.toUserName}
@@ -592,7 +629,12 @@ export default function DebtsPage() {
 
             {/* Offset Form Modal/Card */}
             {offsetPerson ? (
-              <section className="brutal-card p-5 sm:p-6 bg-lime/20 space-y-4">
+              <section
+                ref={offsetFormRef}
+                className={`brutal-card p-5 sm:p-6 bg-lime/20 space-y-4 scroll-mt-24 transition-all duration-300 ${
+                  highlightPanel === 'offset' ? 'ring-4 ring-lime' : ''
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ArrowLeftRight className="w-5 h-5 text-ink" aria-hidden="true" />
@@ -801,17 +843,31 @@ export default function DebtsPage() {
                           {person.canOffset ? (
                             <button
                               type="button"
+                              aria-expanded={offsetPerson?.user.id === person.user.id}
                               onClick={() => openOffsetModal(person)}
-                              className="brutal-btn bg-lime px-3.5 py-2 text-xs text-ink"
+                              className={`brutal-btn px-3.5 py-2 text-xs transition-colors ${
+                                offsetPerson?.user.id === person.user.id
+                                  ? 'bg-red-600 text-white hover:bg-red-700'
+                                  : 'bg-lime text-ink'
+                              }`}
                             >
-                              <ArrowLeftRight
-                                className="w-4 h-4"
-                                aria-hidden="true"
-                              />
-                              <span>
-                                Bayar dengan Sisa Utang (Maks{' '}
-                                <span className="rupiah">{formatRupiah(person.maxOffsetAmount)}</span>)
-                              </span>
+                              {offsetPerson?.user.id === person.user.id ? (
+                                <>
+                                  <X className="w-4 h-4" aria-hidden="true" />
+                                  Batalkan Offset
+                                </>
+                              ) : (
+                                <>
+                                  <ArrowLeftRight
+                                    className="w-4 h-4"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    Bayar dengan Sisa Utang (Maks{' '}
+                                    <span className="rupiah">{formatRupiah(person.maxOffsetAmount)}</span>)
+                                  </span>
+                                </>
+                              )}
                             </button>
                           ) : null}
                           <span
@@ -873,26 +929,56 @@ export default function DebtsPage() {
                               </span>
                               {origin.direction === 'I_OWE' &&
                               origin.remainingAmount > 0 ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setTransferTarget({
-                                      eventId: origin.eventId,
-                                      eventTitle: origin.eventTitle,
-                                      toUserId: person.user.id,
-                                      toUserName: person.user.name,
-                                      maxAmount: origin.remainingAmount,
-                                    });
-                                    setTransferAmount(
-                                      String(origin.remainingAmount),
-                                    );
-                                    setTransferNote('');
-                                    setTransferProof(null);
-                                  }}
-                                  className="brutal-btn bg-butter px-3 py-1.5 text-xs text-ink"
-                                >
-                                  Bayar
-                                </button>
+                                (() => {
+                                  const isActiveTransfer =
+                                    transferTarget?.eventId === origin.eventId &&
+                                    transferTarget?.toUserId === person.user.id;
+                                  return (
+                                    <button
+                                      type="button"
+                                      aria-expanded={isActiveTransfer}
+                                      onClick={() => {
+                                        if (isActiveTransfer) {
+                                          setTransferTarget(null);
+                                          return;
+                                        }
+                                        setOffsetPerson(null);
+                                        setTransferTarget({
+                                          eventId: origin.eventId,
+                                          eventTitle: origin.eventTitle,
+                                          toUserId: person.user.id,
+                                          toUserName: person.user.name,
+                                          maxAmount: origin.remainingAmount,
+                                        });
+                                        setTransferAmount(
+                                          String(origin.remainingAmount),
+                                        );
+                                        setTransferNote('');
+                                        setTransferProof(null);
+                                        flashPanel('transfer');
+                                        scrollToFormAndFocus(
+                                          () => transferFormRef.current,
+                                          'tf-amount',
+                                          92,
+                                        );
+                                      }}
+                                      className={`brutal-btn px-3 py-1.5 text-xs transition-colors ${
+                                        isActiveTransfer
+                                          ? 'bg-red-600 text-white hover:bg-red-700'
+                                          : 'bg-butter text-ink'
+                                      }`}
+                                    >
+                                      {isActiveTransfer ? (
+                                        <>
+                                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                          Batalkan
+                                        </>
+                                      ) : (
+                                        'Bayar'
+                                      )}
+                                    </button>
+                                  );
+                                })()
                               ) : null}
                             </div>
                           </div>
