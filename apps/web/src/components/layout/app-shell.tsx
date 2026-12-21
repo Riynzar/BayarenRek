@@ -82,9 +82,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-canvas pb-28 md:pb-12">
-      {/* Desktop Floating Top Pill Navbar */}
-      <header className="sticky top-4 z-40 px-4 hidden md:block">
+    <div className="min-h-screen bg-canvas pb-28 lg:pb-12">
+      {/* Desktop Floating Top Pill Navbar (lg+ so 768px tablets never overflow) */}
+      <header className="sticky top-4 z-40 px-4 hidden lg:block">
         <nav
           aria-label="Navigasi utama"
           className="max-w-5xl mx-auto bg-white border-2 border-ink rounded-full shadow-brutal px-4 py-2 flex items-center justify-between gap-2 lg:gap-4"
@@ -165,8 +165,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </header>
 
-      {/* Mobile Compact Header */}
-      <header className="md:hidden sticky top-0 z-30 bg-canvas/95 backdrop-blur-sm border-b-2 border-ink px-4 py-3 flex items-center justify-between">
+      {/* Mobile & Tablet Compact Header */}
+      <header className="lg:hidden sticky top-0 z-30 bg-canvas/95 backdrop-blur-sm border-b-2 border-ink px-4 py-3 flex items-center justify-between">
         <Link
           href="/dashboard"
           className="font-extrabold text-lg tracking-tight text-ink flex items-center gap-2"
@@ -224,12 +224,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-5xl mx-auto px-4 pt-6 md:pt-8">{children}</main>
+      <main className="max-w-5xl mx-auto px-4 pt-6 lg:pt-8">{children}</main>
 
-      {/* Mobile Floating Bottom Bar with Centered + Button */}
+      {/* Mobile & Tablet Floating Bottom Bar with Centered + Button */}
       <nav
         aria-label="Navigasi mobile"
-        className="md:hidden fixed bottom-4 inset-x-4 z-40"
+        className="lg:hidden fixed bottom-4 inset-x-4 z-40 max-w-lg mx-auto"
       >
         <div className="bg-white border-2 border-ink rounded-2xl shadow-brutal px-2 py-2 grid grid-cols-5 items-center">
           <Link

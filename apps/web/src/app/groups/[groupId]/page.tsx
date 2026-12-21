@@ -603,60 +603,96 @@ export default function GroupDetailPage() {
                 ) : null}
 
                 {/* Event Filters */}
-                <div className="brutal-card p-4 bg-white grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                  <div className="relative">
-                    <Search
-                      className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"
-                      aria-hidden="true"
-                    />
-                    <input
-                      type="search"
-                      aria-label="Cari event"
-                      value={q}
+                <div className="brutal-card p-4 bg-white grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 items-end">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="filter-event-q"
+                      className="block text-[11px] font-bold text-slate-600"
+                    >
+                      Cari Event
+                    </label>
+                    <div className="relative">
+                      <Search
+                        className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="filter-event-q"
+                        type="search"
+                        aria-label="Cari event"
+                        value={q}
+                        onChange={(e) => {
+                          setQ(e.target.value);
+                          setPage(1);
+                        }}
+                        placeholder="Cari judul..."
+                        className="brutal-input pl-9 py-2 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="filter-event-status"
+                      className="block text-[11px] font-bold text-slate-600"
+                    >
+                      Status
+                    </label>
+                    <select
+                      id="filter-event-status"
+                      aria-label="Filter status event"
+                      value={status}
                       onChange={(e) => {
-                        setQ(e.target.value);
+                        setStatus(e.target.value as 'ALL' | 'OPEN' | 'SETTLED');
                         setPage(1);
                       }}
-                      placeholder="Cari event..."
-                      className="brutal-input pl-9 py-2 text-xs"
+                      className="brutal-input py-2 text-xs font-bold"
+                    >
+                      <option value="ALL">Semua Status</option>
+                      <option value="OPEN">Belum Lunas (OPEN)</option>
+                      <option value="SETTLED">Lunas (SETTLED)</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="filter-event-from"
+                      className="block text-[11px] font-bold text-slate-600"
+                    >
+                      Dari Tanggal
+                    </label>
+                    <input
+                      id="filter-event-from"
+                      type="date"
+                      aria-label="Dari tanggal"
+                      value={from}
+                      onChange={(e) => {
+                        setFrom(e.target.value);
+                        setPage(1);
+                      }}
+                      className="brutal-input py-2 text-xs"
                     />
                   </div>
 
-                  <select
-                    aria-label="Filter status event"
-                    value={status}
-                    onChange={(e) => {
-                      setStatus(e.target.value as 'ALL' | 'OPEN' | 'SETTLED');
-                      setPage(1);
-                    }}
-                    className="brutal-input py-2 text-xs font-bold"
-                  >
-                    <option value="ALL">Semua Status</option>
-                    <option value="OPEN">Belum Lunas (OPEN)</option>
-                    <option value="SETTLED">Lunas (SETTLED)</option>
-                  </select>
-
-                  <input
-                    type="date"
-                    aria-label="Dari tanggal"
-                    value={from}
-                    onChange={(e) => {
-                      setFrom(e.target.value);
-                      setPage(1);
-                    }}
-                    className="brutal-input py-2 text-xs"
-                  />
-
-                  <input
-                    type="date"
-                    aria-label="Sampai tanggal"
-                    value={to}
-                    onChange={(e) => {
-                      setTo(e.target.value);
-                      setPage(1);
-                    }}
-                    className="brutal-input py-2 text-xs"
-                  />
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="filter-event-to"
+                      className="block text-[11px] font-bold text-slate-600"
+                    >
+                      Sampai Tanggal
+                    </label>
+                    <input
+                      id="filter-event-to"
+                      type="date"
+                      aria-label="Sampai tanggal"
+                      value={to}
+                      onChange={(e) => {
+                        setTo(e.target.value);
+                        setPage(1);
+                      }}
+                      className="brutal-input py-2 text-xs"
+                    />
+                  </div>
                 </div>
 
                 {eventsQuery.isLoading ? (

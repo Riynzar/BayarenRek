@@ -121,13 +121,13 @@ export function ExpenseForm({
   });
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const errorAlertRef = useRef<HTMLDivElement>(null);
+  const formTopRef = useRef<HTMLFormElement>(null);
   const receiptInputRef = useRef<HTMLInputElement>(null);
 
   const reportValidationError = (msg: string) => {
     setValidationError(msg);
     window.requestAnimationFrame(() => {
-      smoothScrollToElement(errorAlertRef.current, 108);
+      smoothScrollToElement(formTopRef.current, 96);
     });
   };
 
@@ -260,8 +260,9 @@ export function ExpenseForm({
 
   return (
     <form
+      ref={formTopRef}
       onSubmit={handleSubmit}
-      className="brutal-card p-5 sm:p-6 bg-white space-y-5"
+      className="brutal-card p-5 sm:p-6 bg-white space-y-5 scroll-mt-24"
       noValidate
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -283,9 +284,8 @@ export function ExpenseForm({
 
       {validationError ? (
         <div
-          ref={errorAlertRef}
           role="alert"
-          className="p-3 rounded-xl border-2 border-ink bg-rose-100 text-xs font-bold text-ink scroll-mt-28"
+          className="p-3 rounded-xl border-2 border-ink bg-rose-100 text-xs font-bold text-ink"
         >
           {validationError}
         </div>

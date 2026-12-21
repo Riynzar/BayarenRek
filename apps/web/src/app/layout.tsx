@@ -27,7 +27,9 @@ export default function RootLayout({
         <QueryProvider>
           {children}
           <Toaster
-            position="top-right"
+            position="bottom-right"
+            mobileOffset={{ bottom: 92 }}
+            closeButton
             toastOptions={{
               className:
                 'border-2 border-ink shadow-brutal rounded-xl font-sans text-ink',
