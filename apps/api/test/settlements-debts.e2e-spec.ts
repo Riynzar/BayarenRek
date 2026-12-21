@@ -3,6 +3,7 @@ import request from 'supertest';
 import {
   createAuthedUser,
   createTestApp,
+  inviteAndAcceptGroupMember,
   TestAppContext,
   truncateDatabase,
   VALID_PNG_BUFFER,
@@ -42,9 +43,7 @@ describe('Phase 6 E2E — Settlements, /debts, OFFSET & Auto-SETTLED', () => {
 
     const gRes = await andi.agent.post('/groups').send({ name: 'Anak Kos' });
     const groupId = gRes.body.group.id;
-    await andi.agent
-      .post(`/groups/${groupId}/members`)
-      .send({ identifier: 'abdul' });
+    await inviteAndAcceptGroupMember(andi, abdul, groupId);
 
     // Event A: Abdul paid Rp30.000 EQUAL (Andi & Abdul) -> Andi owes Abdul Rp15.000
     const evARes = await abdul.agent.post(`/groups/${groupId}/events`).send({

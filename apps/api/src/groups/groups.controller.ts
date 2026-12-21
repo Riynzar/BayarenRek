@@ -42,6 +42,32 @@ export class GroupsController {
     return this.groupsService.createGroup(user.userId, dto);
   }
 
+  @Get('invitations')
+  @ApiOperation({
+    summary: 'List incoming pending group invitations for the current user',
+  })
+  listIncomingInvitations(@CurrentUser() user: AuthUser) {
+    return this.groupsService.listIncomingInvitations(user.userId);
+  }
+
+  @Patch('invitations/:invitationId/accept')
+  @ApiOperation({ summary: 'Accept a pending group invitation and join the group' })
+  acceptInvitation(
+    @Param('invitationId') invitationId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.groupsService.acceptInvitation(invitationId, user.userId);
+  }
+
+  @Patch('invitations/:invitationId/reject')
+  @ApiOperation({ summary: 'Reject a pending group invitation' })
+  rejectInvitation(
+    @Param('invitationId') invitationId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.groupsService.rejectInvitation(invitationId, user.userId);
+  }
+
   @Get(':groupId')
   @UseGuards(GroupMemberGuard)
   @ApiOperation({ summary: 'Get group details and members' })
@@ -65,13 +91,26 @@ export class GroupsController {
 
   @Post(':groupId/members')
   @UseGuards(GroupAdminGuard)
-  @ApiOperation({ summary: 'Add a friend or user by username/email to group (ADMIN only)' })
+  @ApiOperation({
+    summary:
+      'Add an accepted friend directly, or send a verification invite to a non-friend by username/email (ADMIN only)',
+  })
   addMember(
     @Param('groupId') groupId: string,
     @CurrentUser() user: AuthUser,
     @Body() dto: AddGroupMemberDto,
   ) {
     return this.groupsService.addMember(groupId, user.userId, dto);
+  }
+
+  @Delete(':groupId/invitations/:invitationId')
+  @UseGuards(GroupAdminGuard)
+  @ApiOperation({ summary: 'Cancel a pending outgoing group invitation (ADMIN only)' })
+  cancelInvitation(
+    @Param('groupId') groupId: string,
+    @Param('invitationId') invitationId: string,
+  ) {
+    return this.groupsService.cancelInvitation(groupId, invitationId);
   }
 
   @Patch(':groupId/members/:userId/promote')

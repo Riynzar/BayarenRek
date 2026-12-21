@@ -1,6 +1,7 @@
 import {
   createAuthedUser,
   createTestApp,
+  inviteAndAcceptGroupMember,
   TestAppContext,
   truncateDatabase,
   VALID_PNG_BUFFER,
@@ -165,9 +166,7 @@ describe('Coverage Edge Cases E2E — Groups, Friends, Users, Expenses & Settlem
 
     const g = await andi.agent.post('/groups').send({ name: 'Kos' });
     const groupId = g.body.group.id;
-    await andi.agent
-      .post(`/groups/${groupId}/members`)
-      .send({ identifier: 'abdul' });
+    await inviteAndAcceptGroupMember(andi, abdul, groupId);
 
     const evA = (
       await abdul.agent.post(`/groups/${groupId}/events`).send({

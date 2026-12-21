@@ -40,3 +40,7 @@ Thumbs.db
 *.log
 npm-debug.log*
 pnpm-debug.log*
+
+# Local-only notes (kept locally, excluded from Git)
+/ARCHITECTURE.md
+/DEMO.md

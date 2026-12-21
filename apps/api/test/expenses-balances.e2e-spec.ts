@@ -3,6 +3,7 @@ import request from 'supertest';
 import {
   createAuthedUser,
   createTestApp,
+  inviteAndAcceptGroupMember,
   TestAppContext,
   truncateDatabase,
   VALID_PNG_BUFFER,
@@ -47,12 +48,8 @@ describe('Phase 5 E2E — Expenses, Splitting, Receipts & Balances', () => {
 
     const gRes = await andi.agent.post('/groups').send({ name: 'Anak Kos' });
     const groupId = gRes.body.group.id;
-    await andi.agent
-      .post(`/groups/${groupId}/members`)
-      .send({ identifier: 'abdul' });
-    await andi.agent
-      .post(`/groups/${groupId}/members`)
-      .send({ identifier: 'budi' });
+    await inviteAndAcceptGroupMember(andi, abdul, groupId);
+    await inviteAndAcceptGroupMember(andi, budi, groupId);
 
     const evRes = await andi.agent.post(`/groups/${groupId}/events`).send({
       title: 'Nongkrong Weekend',

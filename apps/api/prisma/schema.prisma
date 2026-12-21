@@ -23,6 +23,12 @@ enum GroupRole {
   MEMBER
 }
 
+enum GroupInvitationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
 enum EventStatus {
   OPEN
   SETTLED
@@ -76,9 +82,11 @@ model User {
   passwordResetCodes     PasswordResetCode[]
   sentFriendRequests     Friendship[]    @relation("FriendshipRequester")
   receivedFriendRequests Friendship[]    @relation("FriendshipAddressee")
-  createdGroups          Group[]         @relation("GroupCreator")
+  createdGroups          Group[]           @relation("GroupCreator")
   groupMemberships       GroupMember[]
-  createdEvents          Event[]         @relation("EventCreator")
+  sentGroupInvitations   GroupInvitation[] @relation("GroupInvitationInviter")
+  receivedGroupInvites   GroupInvitation[] @relation("GroupInvitationInvitee")
+  createdEvents          Event[]           @relation("EventCreator")
   paidExpenses           Expense[]       @relation("ExpensePayer")
   createdExpenses        Expense[]       @relation("ExpenseCreator")
   expenseShares          ExpenseShare[]
@@ -160,9 +168,10 @@ model Group {
   createdById String
   createdAt   DateTime @default(now())
 
-  createdBy User          @relation("GroupCreator", fields: [createdById], references: [id])
-  members   GroupMember[]
-  events    Event[]
+  createdBy   User              @relation("GroupCreator", fields: [createdById], references: [id])
+  members     GroupMember[]
+  invitations GroupInvitation[]
+  events      Event[]
 
   @@index([createdById])
 }
@@ -180,6 +189,24 @@ model GroupMember {
   @@unique([groupId, userId])
   @@index([groupId])
   @@index([userId])
+}
+
+model GroupInvitation {
+  id          String                @id @default(cuid())
+  groupId     String
+  inviterId   String
+  inviteeId   String
+  status      GroupInvitationStatus @default(PENDING)
+  createdAt   DateTime              @default(now())
+  respondedAt DateTime?
+
+  group   Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  inviter User  @relation("GroupInvitationInviter", fields: [inviterId], references: [id], onDelete: Cascade)
+  invitee User  @relation("GroupInvitationInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, inviteeId])
+  @@index([groupId, status])
+  @@index([inviteeId, status])
 }
 
 model Event {

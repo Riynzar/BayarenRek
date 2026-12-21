@@ -2,7 +2,16 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Calendar, Plus, Search, Users, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Calendar,
+  Check,
+  MailOpen,
+  Plus,
+  Search,
+  Users,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -31,6 +40,26 @@ interface GroupListItem {
   createdAt: string;
 }
 
+interface IncomingGroupInvitation {
+  id: string;
+  groupId: string;
+  status: 'PENDING';
+  createdAt: string;
+  inviter: {
+    id: string;
+    name: string;
+    username: string;
+    avatarPath: string | null;
+  };
+  group: {
+    id: string;
+    name: string;
+    description: string | null;
+    memberCount: number;
+    eventCount: number;
+  };
+}
+
 const createGroupSchema = z.object({
   name: z
     .string()
@@ -55,8 +84,10 @@ function GroupsContent() {
   const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
   const [highlightCreateForm, setHighlightCreateForm] = useState(false);
+  const [highlightInvites, setHighlightInvites] = useState(false);
 
   const createGroupAnchorRef = useRef<HTMLElement>(null);
+  const invitesAnchorRef = useRef<HTMLElement>(null);
   const highlightTimerRef = useRef<number | null>(null);
 
   const {
@@ -103,6 +134,11 @@ function GroupsContent() {
       openAndScrollToCreateGroup();
       // Immediately clear ?create=1 via replace so cancelling and tapping + again always works.
       router.replace('/groups', { scroll: false });
+    } else if (searchParams.get('tab') === 'invitations') {
+      setHighlightInvites(true);
+      const timer = window.setTimeout(() => setHighlightInvites(false), 1200);
+      scrollToFormAndFocus(() => invitesAnchorRef.current, undefined, 92);
+      return () => window.clearTimeout(timer);
     }
   }, [searchParams, openAndScrollToCreateGroup, router]);
 
@@ -141,6 +177,54 @@ function GroupsContent() {
       );
     },
   });
+
+  const invitationsQuery = useQuery({
+    queryKey: ['group-invitations'],
+    enabled: Boolean(user),
+    queryFn: () =>
+      apiFetch<{ data: IncomingGroupInvitation[] }>('/groups/invitations'),
+  });
+
+  const acceptInviteMutation = useMutation({
+    mutationFn: (invitationId: string) =>
+      apiFetch<{ message: string; group: { id: string; name: string } }>(
+        `/groups/invitations/${invitationId}/accept`,
+        { method: 'PATCH' },
+      ),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['group-invitations'] });
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      toast.success(res.message || 'Kamu berhasil bergabung ke grup!');
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof ApiError ? err.message : 'Gagal menerima undangan grup.',
+      );
+    },
+  });
+
+  const rejectInviteMutation = useMutation({
+    mutationFn: (invitationId: string) =>
+      apiFetch<{ message: string }>(
+        `/groups/invitations/${invitationId}/reject`,
+        { method: 'PATCH' },
+      ),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['group-invitations'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      toast.success(res.message || 'Undangan grup ditolak.');
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof ApiError ? err.message : 'Gagal menolak undangan grup.',
+      );
+    },
+  });
+
+  const pendingInvitations = invitationsQuery.data?.data ?? [];
+  const showInvitesBanner =
+    pendingInvitations.length > 0 || searchParams.get('tab') === 'invitations';
 
   const createMutation = useMutation({
     mutationFn: (values: CreateGroupForm) =>
@@ -291,6 +375,92 @@ function GroupsContent() {
                 </button>
               </div>
             </form>
+          </section>
+        ) : null}
+
+        {showInvitesBanner ? (
+          <section
+            ref={invitesAnchorRef}
+            className={`brutal-card p-5 bg-butter/40 space-y-3 scroll-mt-24 transition-all duration-300 ${
+              highlightInvites ? 'ring-4 ring-ink' : ''
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MailOpen className="w-5 h-5 text-ink" aria-hidden="true" />
+                <h2 className="font-extrabold text-base sm:text-lg text-ink">
+                  Undangan Masuk Grup ({pendingInvitations.length})
+                </h2>
+              </div>
+              {pendingInvitations.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => router.replace('/groups', { scroll: false })}
+                  className="text-xs font-bold underline text-slate-700 hover:text-ink"
+                >
+                  Tutup
+                </button>
+              ) : null}
+            </div>
+
+            {pendingInvitations.length === 0 ? (
+              <p className="text-xs sm:text-sm font-semibold text-slate-700">
+                Tidak ada undangan masuk grup yang menunggu konfirmasimu saat ini.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {pendingInvitations.map((inv) => {
+                  const busy =
+                    acceptInviteMutation.isPending ||
+                    rejectInviteMutation.isPending;
+                  return (
+                    <div
+                      key={inv.id}
+                      className="p-4 rounded-xl border-2 border-ink bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-brutal-sm"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <p className="font-extrabold text-base text-ink truncate">
+                          {inv.group.name}
+                        </p>
+                        {inv.group.description ? (
+                          <p className="text-xs text-slate-600 line-clamp-2">
+                            {inv.group.description}
+                          </p>
+                        ) : null}
+                        <p className="text-xs font-semibold text-slate-700">
+                          Diundang oleh{' '}
+                          <span className="font-extrabold text-ink">
+                            {inv.inviter.name}
+                          </span>{' '}
+                          (@{inv.inviter.username}) · {inv.group.memberCount}{' '}
+                          anggota · {inv.group.eventCount} event
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => acceptInviteMutation.mutate(inv.id)}
+                          className="brutal-btn bg-lime px-3.5 py-2 text-xs text-ink"
+                        >
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          Terima &amp; Masuk
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => rejectInviteMutation.mutate(inv.id)}
+                          className="brutal-btn bg-coral px-3.5 py-2 text-xs text-ink"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          Tolak
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         ) : null}
 

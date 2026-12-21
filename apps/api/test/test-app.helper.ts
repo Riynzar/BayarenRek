@@ -90,6 +90,7 @@ export async function truncateDatabase(prisma: PrismaService): Promise<void> {
   await prisma.expenseItem.deleteMany();
   await prisma.expense.deleteMany();
   await prisma.event.deleteMany();
+  await prisma.groupInvitation.deleteMany();
   await prisma.groupMember.deleteMany();
   await prisma.group.deleteMany();
   await prisma.friendship.deleteMany();
@@ -163,4 +164,29 @@ export async function createAuthedUser(
     );
   }
   return { agent, user: res.body.user };
+}
+
+export async function inviteAndAcceptGroupMember(
+  admin: AuthedAgent,
+  target: AuthedAgent,
+  groupId: string,
+): Promise<void> {
+  const res = await admin.agent
+    .post(`/groups/${groupId}/members`)
+    .send({ identifier: target.user.username });
+  if (res.status !== 201) {
+    throw new Error(
+      `Failed to add/invite ${target.user.username}: ${res.status} ${JSON.stringify(res.body)}`,
+    );
+  }
+  if (res.body.invitationPending && res.body.invitation?.id) {
+    const acceptRes = await target.agent.patch(
+      `/groups/invitations/${res.body.invitation.id}/accept`,
+    );
+    if (acceptRes.status !== 200) {
+      throw new Error(
+        `Failed to accept group invite for ${target.user.username}: ${acceptRes.status} ${JSON.stringify(acceptRes.body)}`,
+      );
+    }
+  }
 }

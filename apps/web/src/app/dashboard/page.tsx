@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Plus, UserPlus, Users, Wallet } from 'lucide-react';
+import { ArrowRight, MailOpen, Plus, UserPlus, Users, Wallet } from 'lucide-react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/app-shell';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
@@ -47,6 +47,13 @@ export default function DashboardPage() {
     enabled: Boolean(user),
     queryFn: () => apiFetch<DashboardDebtsSummary>('/debts'),
   });
+
+  const groupInvitationsQuery = useQuery({
+    queryKey: ['group-invitations'],
+    enabled: Boolean(user),
+    queryFn: () => apiFetch<{ data: Array<{ id: string }> }>('/groups/invitations'),
+  });
+  const pendingGroupInviteCount = groupInvitationsQuery.data?.data.length ?? 0;
 
   const totalIOwe = debtsQuery.data?.summary.totalIOwe ?? 0;
   const totalOwedToMe = debtsQuery.data?.summary.totalOwedToMe ?? 0;
@@ -100,6 +107,32 @@ export default function DashboardPage() {
             </Link>
           </div>
         </section>
+
+        {pendingGroupInviteCount > 0 ? (
+          <Link
+            href="/groups?tab=invitations"
+            className="brutal-card p-4 bg-butter/60 hover:-translate-y-0.5 transition-transform flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white border-2 border-ink flex items-center justify-center shadow-brutal-sm shrink-0">
+                <MailOpen className="w-5 h-5 text-ink" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="font-extrabold text-sm text-ink">
+                  Ada {pendingGroupInviteCount} undangan masuk grup menunggu
+                  konfirmasimu!
+                </p>
+                <p className="text-xs font-semibold text-slate-700">
+                  Klik untuk melihat dan memilih Terima atau Tolak undangan.
+                </p>
+              </div>
+            </div>
+            <span className="brutal-btn bg-white px-3.5 py-2 text-xs text-ink">
+              Lihat Undangan
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </span>
+          </Link>
+        ) : null}
 
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Link

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Calendar,
+  Clock,
   Crown,
   Edit3,
   Plus,
@@ -54,12 +55,31 @@ interface GroupMemberItem {
   };
 }
 
+interface PendingInvitationItem {
+  id: string;
+  groupId: string;
+  status: 'PENDING';
+  createdAt: string;
+  invitee: {
+    id: string;
+    name: string;
+    username: string;
+    avatarPath: string | null;
+  };
+  inviter: {
+    id: string;
+    name: string;
+    username: string;
+  };
+}
+
 interface GroupDetail {
   id: string;
   name: string;
   description: string | null;
   myRole: 'ADMIN' | 'MEMBER';
   members: GroupMemberItem[];
+  pendingInvitations?: PendingInvitationItem[];
 }
 
 interface EventListItem {
@@ -120,6 +140,7 @@ export default function GroupDetailPage() {
     | { type: 'delete-group' }
     | { type: 'remove-member'; userId: string; name: string; isSelf: boolean }
     | { type: 'promote-member'; userId: string; name: string }
+    | { type: 'cancel-invite'; invitationId: string; name: string }
   >(null);
 
   const createEventAnchorRef = useRef<HTMLDivElement>(null);
@@ -270,19 +291,48 @@ export default function GroupDetailPage() {
 
   const addMemberMutation = useMutation({
     mutationFn: (payload: { userId?: string; identifier?: string }) =>
-      apiFetch(`/groups/${groupId}/members`, {
+      apiFetch<{
+        addedDirectly?: boolean;
+        invitationPending?: boolean;
+        message?: string;
+      }>(`/groups/${groupId}/members`, {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['group', groupId] });
       setMemberIdentifier('');
       setSelectedFriendId('');
-      toast.success('Anggota baru masuk grup, rek!');
+      if (res.invitationPending) {
+        toast.info(
+          res.message ||
+            'Undangan terkirim! Pengguna perlu menyetujui dulu sebelum masuk grup.',
+        );
+      } else {
+        toast.success(res.message || 'Anggota baru masuk grup, rek!');
+      }
     },
     onError: (err) => {
       toast.error(
         err instanceof ApiError ? err.message : 'Gagal menambahkan anggota.',
+      );
+    },
+  });
+
+  const cancelInviteMutation = useMutation({
+    mutationFn: (invitationId: string) =>
+      apiFetch(`/groups/${groupId}/invitations/${invitationId}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      setConfirmState(null);
+      queryClient.invalidateQueries({ queryKey: ['group', groupId] });
+      toast.success('Undangan masuk grup dibatalkan.');
+    },
+    onError: (err) => {
+      setConfirmState(null);
+      toast.error(
+        err instanceof ApiError ? err.message : 'Gagal membatalkan undangan.',
       );
     },
   });
@@ -968,6 +1018,56 @@ export default function GroupDetailPage() {
                           Undang
                         </button>
                       </form>
+                      <p className="text-[11px] text-slate-600 leading-relaxed">
+                        Teman yang sudah terhubung langsung masuk grup. Pengguna
+                        yang belum berteman akan menerima{' '}
+                        <span className="font-bold text-ink">
+                          undangan verifikasi
+                        </span>{' '}
+                        terlebih dulu.
+                      </p>
+
+                      {(group.pendingInvitations?.length ?? 0) > 0 ? (
+                        <div className="pt-3 border-t border-dashed border-slate-300 space-y-2">
+                          <h4 className="text-[11px] font-extrabold uppercase tracking-wide text-slate-600 flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                            Menunggu Persetujuan ({group.pendingInvitations!.length})
+                          </h4>
+                          <div className="space-y-1.5">
+                            {group.pendingInvitations!.map((inv) => (
+                              <div
+                                key={inv.id}
+                                className="flex items-center justify-between gap-2 p-2 rounded-xl border border-dashed border-ink bg-butter/30"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-xs font-extrabold text-ink truncate">
+                                    {inv.invitee.name}
+                                  </p>
+                                  <p className="text-[11px] text-slate-600 truncate">
+                                    @{inv.invitee.username} · Menunggu
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={cancelInviteMutation.isPending}
+                                  onClick={() =>
+                                    setConfirmState({
+                                      type: 'cancel-invite',
+                                      invitationId: inv.id,
+                                      name: inv.invitee.name,
+                                    })
+                                  }
+                                  aria-label={`Batalkan undangan ${inv.invitee.name}`}
+                                  title="Batalkan undangan"
+                                  className="p-1.5 rounded-lg border-[1.5px] border-ink bg-white hover:bg-coral transition-colors shrink-0"
+                                >
+                                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -987,32 +1087,39 @@ export default function GroupDetailPage() {
             ? `Hapus grup "${group?.name ?? ''}"?`
             : confirmState?.type === 'promote-member'
               ? `Jadikan ${confirmState.name} sebagai Admin?`
-              : confirmState?.type === 'remove-member' && confirmState.isSelf
-                ? `Keluar dari grup "${group?.name ?? ''}"?`
-                : `Keluarkan ${confirmState?.type === 'remove-member' ? confirmState.name : ''}?`
+              : confirmState?.type === 'cancel-invite'
+                ? `Batalkan undangan untuk ${confirmState.name}?`
+                : confirmState?.type === 'remove-member' && confirmState.isSelf
+                  ? `Keluar dari grup "${group?.name ?? ''}"?`
+                  : `Keluarkan ${confirmState?.type === 'remove-member' ? confirmState.name : ''}?`
         }
         description={
           confirmState?.type === 'delete-group'
             ? 'Semua event dan riwayat lunas di grup ini akan dihapus permanen. Pastikan kamu tidak membutuhkan catatan ini lagi.'
             : confirmState?.type === 'promote-member'
               ? `${confirmState.name} akan memiliki hak Admin (mengubah grup, mengundang anggota, dan meneruskan pengelolaan grup jika kamu keluar setelah semua saldo lunas).`
-              : confirmState?.type === 'remove-member' && confirmState.isSelf
-                ? 'Kamu hanya bisa keluar jika seluruh saldo & konfirmasi pelunasanmu di grup ini sudah Rp0 (lunas). Jika kamu satu-satunya admin dan masih ada anggota lain, jadikan anggota lain Admin terlebih dahulu.'
-                : 'Anggota hanya bisa dikeluarkan jika seluruh saldo & konfirmasi pelunasannya di grup ini sudah Rp0 (lunas).'
+              : confirmState?.type === 'cancel-invite'
+                ? `Undangan masuk grup untuk ${confirmState.name} akan dicabut sehingga ia tidak lagi melihat permintaan ini.`
+                : confirmState?.type === 'remove-member' && confirmState.isSelf
+                  ? 'Kamu hanya bisa keluar jika seluruh saldo & konfirmasi pelunasanmu di grup ini sudah Rp0 (lunas). Jika kamu satu-satunya admin dan masih ada anggota lain, jadikan anggota lain Admin terlebih dahulu.'
+                  : 'Anggota hanya bisa dikeluarkan jika seluruh saldo & konfirmasi pelunasannya di grup ini sudah Rp0 (lunas).'
         }
         confirmLabel={
           confirmState?.type === 'delete-group'
             ? 'Hapus Grup'
             : confirmState?.type === 'promote-member'
               ? 'Jadikan Admin'
-              : confirmState?.type === 'remove-member' && confirmState.isSelf
-                ? 'Keluar dari Grup'
-                : 'Keluarkan Anggota'
+              : confirmState?.type === 'cancel-invite'
+                ? 'Batalkan Undangan'
+                : confirmState?.type === 'remove-member' && confirmState.isSelf
+                  ? 'Keluar dari Grup'
+                  : 'Keluarkan Anggota'
         }
         isPending={
           deleteGroupMutation.isPending ||
           removeMemberMutation.isPending ||
-          promoteMemberMutation.isPending
+          promoteMemberMutation.isPending ||
+          cancelInviteMutation.isPending
         }
         onCancel={() => setConfirmState(null)}
         onConfirm={() => {
@@ -1021,6 +1128,8 @@ export default function GroupDetailPage() {
             deleteGroupMutation.mutate();
           } else if (confirmState.type === 'promote-member') {
             promoteMemberMutation.mutate(confirmState.userId);
+          } else if (confirmState.type === 'cancel-invite') {
+            cancelInviteMutation.mutate(confirmState.invitationId);
           } else {
             removeMemberMutation.mutate(confirmState.userId);
           }

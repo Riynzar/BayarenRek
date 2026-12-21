@@ -2,6 +2,7 @@ import { ExpenseCategory, SplitType } from '@prisma/client';
 import {
   createAuthedUser,
   createTestApp,
+  inviteAndAcceptGroupMember,
   TestAppContext,
   truncateDatabase,
 } from './test-app.helper';
@@ -167,11 +168,109 @@ describe('Phase 4 E2E — Friends, Groups & Events', () => {
         .send({ userId: abdul.user.id });
       expect(notFriendRes.status).toBe(400);
 
-      // Adding non-friend via exact username succeeds
-      const addByUsername = await andi.agent
+      // Adding non-friend via exact username creates a PENDING verification invite (not yet a member!)
+      const inviteRes = await andi.agent
+        .post(`/groups/${groupId}/members`)
+        .send({ identifier: '@abdul' });
+      expect(inviteRes.status).toBe(201);
+      expect(inviteRes.body.addedDirectly).toBe(false);
+      expect(inviteRes.body.invitationPending).toBe(true);
+      const firstInviteId = inviteRes.body.invitation.id;
+
+      // Duplicate pending invite is rejected (409)
+      expect(
+        (
+          await andi.agent
+            .post(`/groups/${groupId}/members`)
+            .send({ identifier: 'abdul' })
+        ).status,
+      ).toBe(409);
+
+      // Before accepting, Abdul still cannot access group (403)
+      expect((await abdul.agent.get(`/groups/${groupId}`)).status).toBe(403);
+
+      // Invite email includes /groups?tab=invitations deep-link
+      const inviteEmailCall = ctx.mailMock.sendMail.mock.calls.find(
+        ([mail]) =>
+          mail.to === 'abdul@example.com' &&
+          typeof mail.html === 'string' &&
+          mail.html.includes('/groups?tab=invitations'),
+      );
+      expect(inviteEmailCall).toBeDefined();
+
+      // Admin sees pending invitation on group detail; Abdul sees it on /groups/invitations
+      const adminGroupView = await andi.agent.get(`/groups/${groupId}`);
+      expect(adminGroupView.body.group.pendingInvitations).toHaveLength(1);
+      const abdulInvites = await abdul.agent.get('/groups/invitations');
+      expect(abdulInvites.status).toBe(200);
+      expect(abdulInvites.body.data).toHaveLength(1);
+
+      // Outsider Budi cannot accept/reject Abdul's invitation (403); missing invite -> 404
+      expect(
+        (await budi.agent.patch(`/groups/invitations/${firstInviteId}/accept`))
+          .status,
+      ).toBe(403);
+      expect(
+        (await budi.agent.patch(`/groups/invitations/${firstInviteId}/reject`))
+          .status,
+      ).toBe(403);
+      expect(
+        (await abdul.agent.patch('/groups/invitations/no-such-id/accept')).status,
+      ).toBe(404);
+      expect(
+        (await abdul.agent.patch('/groups/invitations/no-such-id/reject')).status,
+      ).toBe(404);
+
+      // Abdul rejects -> still not a member, cannot re-reject (400)
+      const rejectRes = await abdul.agent.patch(
+        `/groups/invitations/${firstInviteId}/reject`,
+      );
+      expect(rejectRes.status).toBe(200);
+      expect((await abdul.agent.get(`/groups/${groupId}`)).status).toBe(403);
+      expect(
+        (await abdul.agent.patch(`/groups/invitations/${firstInviteId}/accept`))
+          .status,
+      ).toBe(400);
+      expect(
+        (await abdul.agent.patch(`/groups/invitations/${firstInviteId}/reject`))
+          .status,
+      ).toBe(400);
+
+      // Admin cannot cancel already-rejected invite (400) or missing invite (404)
+      expect(
+        (
+          await andi.agent.delete(
+            `/groups/${groupId}/invitations/${firstInviteId}`,
+          )
+        ).status,
+      ).toBe(400);
+      expect(
+        (await andi.agent.delete(`/groups/${groupId}/invitations/missing-id`))
+          .status,
+      ).toBe(404);
+
+      // Admin re-invites Abdul, cancels it cleanly, then invites again and Abdul accepts!
+      const reinvite1 = await andi.agent
         .post(`/groups/${groupId}/members`)
         .send({ identifier: 'abdul' });
-      expect(addByUsername.status).toBe(201);
+      expect(reinvite1.status).toBe(201);
+      expect(
+        (
+          await andi.agent.delete(
+            `/groups/${groupId}/invitations/${reinvite1.body.invitation.id}`,
+          )
+        ).status,
+      ).toBe(200);
+
+      const reinvite2 = await andi.agent
+        .post(`/groups/${groupId}/members`)
+        .send({ identifier: 'abdul' });
+      expect(reinvite2.status).toBe(201);
+      const acceptInviteRes = await abdul.agent.patch(
+        `/groups/invitations/${reinvite2.body.invitation.id}/accept`,
+      );
+      expect(acceptInviteRes.status).toBe(200);
+      expect(acceptInviteRes.body.member.userId).toBe(abdul.user.id);
 
       // Non-admin member cannot PATCH or DELETE group or add members -> 403
       const memberPatch = await abdul.agent
@@ -187,7 +286,7 @@ describe('Phase 4 E2E — Friends, Groups & Events', () => {
         .send({ identifier: 'budi' });
       expect(memberAdd.status).toBe(403);
 
-      // Befriend Budi and add via userId
+      // Befriend Budi and add via identifier -> already friends bypasses verification and joins immediately!
       const req = await andi.agent
         .post('/friends/requests')
         .send({ addresseeId: budi.user.id });
@@ -195,8 +294,11 @@ describe('Phase 4 E2E — Friends, Groups & Events', () => {
 
       const addFriendRes = await andi.agent
         .post(`/groups/${groupId}/members`)
-        .send({ userId: budi.user.id });
+        .send({ identifier: 'budi' });
       expect(addFriendRes.status).toBe(201);
+      expect(addFriendRes.body.addedDirectly).toBe(true);
+      expect(addFriendRes.body.invitationPending).toBe(false);
+      expect((await budi.agent.get(`/groups/${groupId}`)).status).toBe(200);
 
       // Admin updates group
       const adminPatch = await andi.agent
@@ -226,9 +328,7 @@ describe('Phase 4 E2E — Friends, Groups & Events', () => {
 
       const groupRes = await andi.agent.post('/groups').send({ name: 'Kos' });
       const groupId = groupRes.body.group.id;
-      await andi.agent
-        .post(`/groups/${groupId}/members`)
-        .send({ identifier: 'abdul' });
+      await inviteAndAcceptGroupMember(andi, abdul, groupId);
 
       const eventRes = await andi.agent
         .post(`/groups/${groupId}/events`)
@@ -384,9 +484,7 @@ describe('Phase 4 E2E — Friends, Groups & Events', () => {
 
       const groupRes = await andi.agent.post('/groups').send({ name: 'Trip Bali' });
       const groupId = groupRes.body.group.id;
-      await andi.agent
-        .post(`/groups/${groupId}/members`)
-        .send({ identifier: 'abdul' });
+      await inviteAndAcceptGroupMember(andi, abdul, groupId);
 
       const ev1 = await andi.agent.post(`/groups/${groupId}/events`).send({
         title: 'Makan Malam Pantai',

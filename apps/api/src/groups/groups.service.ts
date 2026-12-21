@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   FriendshipStatus,
+  GroupInvitationStatus,
   GroupRole,
   NotificationType,
   Prisma,
@@ -156,6 +157,27 @@ export class GroupsService {
             },
           },
         },
+        invitations: {
+          where: { status: GroupInvitationStatus.PENDING },
+          orderBy: { createdAt: 'desc' },
+          include: {
+            invitee: {
+              select: {
+                id: true,
+                name: true,
+                username: true,
+                avatarPath: true,
+              },
+            },
+            inviter: {
+              select: {
+                id: true,
+                name: true,
+                username: true,
+              },
+            },
+          },
+        },
         _count: { select: { events: true, members: true } },
       },
     });
@@ -165,10 +187,23 @@ export class GroupsService {
     }
 
     const myMembership = group.members.find((m) => m.userId === callerId);
+    const myRole = myMembership?.role ?? GroupRole.MEMBER;
+    const { invitations, ...groupRest } = group;
     return {
       group: {
-        ...group,
-        myRole: myMembership?.role ?? GroupRole.MEMBER,
+        ...groupRest,
+        myRole,
+        pendingInvitations:
+          myRole === GroupRole.ADMIN
+            ? invitations.map((inv) => ({
+                id: inv.id,
+                groupId: inv.groupId,
+                status: inv.status,
+                createdAt: inv.createdAt,
+                invitee: inv.invitee,
+                inviter: inv.inviter,
+              }))
+            : [],
       },
     };
   }
@@ -409,8 +444,13 @@ export class GroupsService {
   }
 
   async addMember(groupId: string, callerId: string, dto: AddGroupMemberDto) {
-    let targetUser: { id: string; name: string; username: string; avatarPath: string | null } | null =
-      null;
+    let targetUser: {
+      id: string;
+      name: string;
+      username: string;
+      avatarPath: string | null;
+    } | null = null;
+    let isAcceptedFriend = false;
 
     if (dto.userId) {
       // Adding by userId requires an accepted friendship with the caller.
@@ -425,16 +465,18 @@ export class GroupsService {
       });
       if (!friendship) {
         throw new BadRequestException(
-          'Pengguna belum ada di daftar teman. Tambahkan lewat username/email persis atau kirim permintaan pertemanan dulu.',
+          'Pengguna belum ada di daftar teman. Undang lewat username/email persis untuk mengirim verifikasi masuk grup, atau berteman dulu.',
         );
       }
 
+      isAcceptedFriend = true;
       targetUser = await this.prisma.user.findUnique({
         where: { id: dto.userId },
         select: { id: true, name: true, username: true, avatarPath: true },
       });
     } else if (dto.identifier?.trim()) {
-      const ident = dto.identifier.trim().toLowerCase();
+      const raw = dto.identifier.trim();
+      const ident = (raw.startsWith('@') ? raw.slice(1) : raw).toLowerCase();
       targetUser = await this.prisma.user.findFirst({
         where: {
           OR: [{ username: ident }, { email: ident }],
@@ -458,16 +500,116 @@ export class GroupsService {
       throw new ConflictException('Pengguna sudah menjadi anggota grup ini.');
     }
 
-    const member = await this.prisma.groupMember.create({
-      data: {
-        groupId,
+    // Check friendship when added by username/email so friends bypass invite verification.
+    if (!isAcceptedFriend) {
+      const friendship = await this.prisma.friendship.findFirst({
+        where: {
+          status: FriendshipStatus.ACCEPTED,
+          OR: [
+            { requesterId: callerId, addresseeId: targetUser.id },
+            { requesterId: targetUser.id, addresseeId: callerId },
+          ],
+        },
+      });
+      isAcceptedFriend = Boolean(friendship);
+    }
+
+    // Case 1: Already ACCEPTED friends -> join group directly without verification.
+    if (isAcceptedFriend) {
+      const member = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.groupMember.create({
+          data: {
+            groupId,
+            userId: targetUser!.id,
+            role: GroupRole.MEMBER,
+          },
+          include: {
+            group: { select: { name: true } },
+            user: {
+              select: { id: true, name: true, username: true, avatarPath: true },
+            },
+          },
+        });
+
+        await tx.groupInvitation.updateMany({
+          where: {
+            groupId,
+            inviteeId: targetUser!.id,
+            status: GroupInvitationStatus.PENDING,
+          },
+          data: {
+            status: GroupInvitationStatus.ACCEPTED,
+            respondedAt: new Date(),
+          },
+        });
+
+        return created;
+      });
+
+      await this.notificationsService.notifyUser({
         userId: targetUser.id,
-        role: GroupRole.MEMBER,
+        type: NotificationType.GROUP,
+        title: 'Masuk Grup Baru',
+        message: `Kamu baru ditambahkan ke grup "${member.group.name}". Yuk cek event-nya, rek!`,
+        linkUrl: `/groups/${groupId}`,
+        ctaLabel: 'Buka Grup',
+        sendEmail: true,
+      });
+
+      return {
+        addedDirectly: true,
+        invitationPending: false,
+        member,
+        message: `${targetUser.name} langsung masuk grup karena sudah berteman!`,
+      };
+    }
+
+    // Case 2: Not yet friends -> send verification invitation requiring invitee approval.
+    const existingInvite = await this.prisma.groupInvitation.findUnique({
+      where: {
+        groupId_inviteeId: { groupId, inviteeId: targetUser.id },
+      },
+    });
+    if (existingInvite?.status === GroupInvitationStatus.PENDING) {
+      throw new ConflictException(
+        'Undangan masuk grup untuk pengguna ini sudah dikirim dan sedang menunggu persetujuan.',
+      );
+    }
+
+    const [group, caller] = await Promise.all([
+      this.prisma.group.findUniqueOrThrow({
+        where: { id: groupId },
+        select: { id: true, name: true },
+      }),
+      this.prisma.user.findUnique({
+        where: { id: callerId },
+        select: { name: true },
+      }),
+    ]);
+
+    const invitation = await this.prisma.groupInvitation.upsert({
+      where: {
+        groupId_inviteeId: { groupId, inviteeId: targetUser.id },
+      },
+      create: {
+        groupId,
+        inviterId: callerId,
+        inviteeId: targetUser.id,
+        status: GroupInvitationStatus.PENDING,
+      },
+      update: {
+        inviterId: callerId,
+        status: GroupInvitationStatus.PENDING,
+        createdAt: new Date(),
+        respondedAt: null,
       },
       include: {
-        group: { select: { name: true } },
-        user: {
+        group: { select: { id: true, name: true } },
+        invitee: {
           select: { id: true, name: true, username: true, avatarPath: true },
+        },
+        inviter: {
+          select: { id: true, name: true, username: true },
         },
       },
     });
@@ -475,14 +617,191 @@ export class GroupsService {
     await this.notificationsService.notifyUser({
       userId: targetUser.id,
       type: NotificationType.GROUP,
-      title: 'Masuk Grup Baru',
-      message: `Kamu baru ditambahkan ke grup "${member.group.name}". Yuk cek event-nya, rek!`,
-      linkUrl: `/groups/${groupId}`,
+      title: 'Undangan Masuk Grup',
+      message: `${caller?.name ?? 'Seseorang'} mengundangmu masuk ke grup "${group.name}". Konfirmasi apakah kamu mau bergabung, rek!`,
+      linkUrl: '/groups?tab=invitations',
+      ctaLabel: 'Lihat Undangan Grup',
+      sendEmail: true,
+    });
+
+    return {
+      addedDirectly: false,
+      invitationPending: true,
+      invitation,
+      message: `Undangan terkirim ke ${targetUser.name}! Karena belum berteman, dia perlu menyetujui dulu sebelum masuk grup.`,
+    };
+  }
+
+  async listIncomingInvitations(callerId: string) {
+    const invitations = await this.prisma.groupInvitation.findMany({
+      where: {
+        inviteeId: callerId,
+        status: GroupInvitationStatus.PENDING,
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        group: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            _count: { select: { members: true, events: true } },
+          },
+        },
+        inviter: {
+          select: { id: true, name: true, username: true, avatarPath: true },
+        },
+      },
+    });
+
+    return {
+      data: invitations.map((inv) => ({
+        id: inv.id,
+        groupId: inv.groupId,
+        status: inv.status,
+        createdAt: inv.createdAt,
+        inviter: inv.inviter,
+        group: {
+          id: inv.group.id,
+          name: inv.group.name,
+          description: inv.group.description,
+          memberCount: inv.group._count.members,
+          eventCount: inv.group._count.events,
+        },
+      })),
+    };
+  }
+
+  async acceptInvitation(invitationId: string, callerId: string) {
+    const invitation = await this.prisma.groupInvitation.findUnique({
+      where: { id: invitationId },
+      include: {
+        group: { select: { id: true, name: true } },
+        invitee: { select: { id: true, name: true, username: true } },
+      },
+    });
+    if (!invitation) {
+      throw new NotFoundException('Undangan grup tidak ditemukan.');
+    }
+    if (invitation.inviteeId !== callerId) {
+      throw new ForbiddenException(
+        'Kamu tidak berhak menanggapi undangan grup ini.',
+      );
+    }
+    if (invitation.status !== GroupInvitationStatus.PENDING) {
+      throw new BadRequestException(
+        'Undangan grup ini sudah ditanggapi sebelumnya.',
+      );
+    }
+
+    const { updatedInvitation, member } = await this.prisma.$transaction(
+      async (tx) => {
+        const inv = await tx.groupInvitation.update({
+          where: { id: invitationId },
+          data: {
+            status: GroupInvitationStatus.ACCEPTED,
+            respondedAt: new Date(),
+          },
+        });
+        const mem = await tx.groupMember.upsert({
+          where: {
+            groupId_userId: { groupId: invitation.groupId, userId: callerId },
+          },
+          create: {
+            groupId: invitation.groupId,
+            userId: callerId,
+            role: GroupRole.MEMBER,
+          },
+          update: {},
+          include: {
+            user: {
+              select: { id: true, name: true, username: true, avatarPath: true },
+            },
+          },
+        });
+        return { updatedInvitation: inv, member: mem };
+      },
+    );
+
+    await this.notificationsService.notifyUser({
+      userId: invitation.inviterId,
+      type: NotificationType.GROUP,
+      title: 'Undangan Grup Diterima',
+      message: `${invitation.invitee.name} (@${invitation.invitee.username}) menerima undangan dan bergabung ke grup "${invitation.group.name}".`,
+      linkUrl: `/groups/${invitation.groupId}`,
       ctaLabel: 'Buka Grup',
       sendEmail: true,
     });
 
-    return { member };
+    return {
+      invitation: updatedInvitation,
+      member,
+      group: invitation.group,
+      message: `Sip! Kamu resmi bergabung ke grup "${invitation.group.name}".`,
+    };
+  }
+
+  async rejectInvitation(invitationId: string, callerId: string) {
+    const invitation = await this.prisma.groupInvitation.findUnique({
+      where: { id: invitationId },
+      include: {
+        group: { select: { id: true, name: true } },
+        invitee: { select: { id: true, name: true, username: true } },
+      },
+    });
+    if (!invitation) {
+      throw new NotFoundException('Undangan grup tidak ditemukan.');
+    }
+    if (invitation.inviteeId !== callerId) {
+      throw new ForbiddenException(
+        'Kamu tidak berhak menanggapi undangan grup ini.',
+      );
+    }
+    if (invitation.status !== GroupInvitationStatus.PENDING) {
+      throw new BadRequestException(
+        'Undangan grup ini sudah ditanggapi sebelumnya.',
+      );
+    }
+
+    const updated = await this.prisma.groupInvitation.update({
+      where: { id: invitationId },
+      data: {
+        status: GroupInvitationStatus.REJECTED,
+        respondedAt: new Date(),
+      },
+    });
+
+    await this.notificationsService.notifyUser({
+      userId: invitation.inviterId,
+      type: NotificationType.GROUP,
+      title: 'Undangan Grup Ditolak',
+      message: `${invitation.invitee.name} (@${invitation.invitee.username}) menolak undangan masuk ke grup "${invitation.group.name}".`,
+      linkUrl: `/groups/${invitation.groupId}`,
+      ctaLabel: 'Buka Grup',
+      sendEmail: true,
+    });
+
+    return {
+      invitation: updated,
+      message: `Undangan masuk grup "${invitation.group.name}" ditolak.`,
+    };
+  }
+
+  async cancelInvitation(groupId: string, invitationId: string) {
+    const invitation = await this.prisma.groupInvitation.findUnique({
+      where: { id: invitationId },
+    });
+    if (!invitation || invitation.groupId !== groupId) {
+      throw new NotFoundException('Undangan grup tidak ditemukan.');
+    }
+    if (invitation.status !== GroupInvitationStatus.PENDING) {
+      throw new BadRequestException(
+        'Hanya undangan yang sedang menunggu persetujuan yang dapat dibatalkan.',
+      );
+    }
+
+    await this.prisma.groupInvitation.delete({ where: { id: invitationId } });
+    return { message: 'Undangan masuk grup berhasil dibatalkan.' };
   }
 
   async removeMember(
