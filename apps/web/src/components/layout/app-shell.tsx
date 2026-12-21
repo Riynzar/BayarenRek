@@ -183,21 +183,21 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Mobile & Tablet Compact Header */}
-      <header className="lg:hidden sticky top-0 z-30 bg-canvas/95 backdrop-blur-sm border-b-2 border-ink px-4 py-3 flex items-center justify-between">
+      <header className="lg:hidden sticky top-0 z-30 bg-canvas/95 backdrop-blur-sm border-b-2 border-ink px-3 sm:px-4 py-3 flex items-center justify-between gap-2">
         <Link
           href="/dashboard"
-          className="font-extrabold text-lg tracking-tight text-ink flex items-center gap-2"
+          className="font-extrabold text-base sm:text-lg tracking-tight text-ink flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0"
         >
-          <OyenMiniIcon size={26} />
+          <OyenMiniIcon size={24} />
           BayarenRek!
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {isSystemAdmin ? (
             <Link
               href="/admin"
               aria-label="Panel Admin Website"
               title="Panel Admin Website"
-              className={`w-9 h-9 rounded-full border-2 border-ink flex items-center justify-center shadow-brutal-sm transition-colors ${
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-ink flex items-center justify-center shadow-brutal-sm transition-colors ${
                 isActive('/admin') ? 'bg-butter text-ink' : 'bg-lime text-ink'
               }`}
             >
@@ -207,7 +207,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link
             href="/notifications"
             aria-label="Notifikasi"
-            className="relative w-9 h-9 rounded-full border-2 border-ink bg-white flex items-center justify-center shadow-brutal-sm"
+            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-ink bg-white flex items-center justify-center shadow-brutal-sm"
           >
             <Bell className="w-4 h-4 text-ink" aria-hidden="true" />
             {notificationBadgeCount > 0 ? (
@@ -220,7 +220,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             href="/settings"
             aria-label="Profil dan Pengaturan"
             title="Profil & Pengaturan"
-            className={`inline-flex items-center gap-1.5 pl-1 pr-2.5 h-9 rounded-full border-2 border-ink shadow-brutal-sm transition-colors ${
+            className={`inline-flex items-center gap-1 pl-1 pr-2 sm:gap-1.5 sm:pr-2.5 h-8 sm:h-9 rounded-full border-2 border-ink shadow-brutal-sm transition-colors ${
               isActive('/settings')
                 ? 'bg-butter text-ink'
                 : 'bg-white text-ink'
@@ -245,7 +245,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={logout}
             aria-label="Keluar dari akun"
             title="Keluar dari akun"
-            className="w-9 h-9 rounded-full border-2 border-ink bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-brutal-sm transition-colors disabled:opacity-60"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-ink bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-brutal-sm transition-colors disabled:opacity-60"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
           </button>
