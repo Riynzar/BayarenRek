@@ -111,6 +111,7 @@ export default function DebtsPage() {
 
   const transferFormRef = useRef<HTMLElement>(null);
   const offsetFormRef = useRef<HTMLElement>(null);
+  const proofInputRef = useRef<HTMLInputElement>(null);
   const highlightTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -120,6 +121,18 @@ export default function DebtsPage() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!transferTarget && !offsetPerson) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setTransferTarget(null);
+        setOffsetPerson(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [transferTarget, offsetPerson]);
 
   const flashPanel = (panel: 'transfer' | 'offset') => {
     setHighlightPanel(panel);
@@ -576,21 +589,48 @@ export default function DebtsPage() {
                       <label htmlFor="tf-proof" className="text-xs font-bold">
                         Bukti Transfer (Opsional, maks 2MB)
                       </label>
-                      <label
-                        htmlFor="tf-proof"
-                        className="brutal-input py-2 text-xs flex items-center gap-2 cursor-pointer truncate"
-                      >
-                        <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span className="truncate">
-                          {transferProof ? transferProof.name : 'Pilih JPG / PNG / WEBP'}
-                        </span>
-                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <label
+                          htmlFor="tf-proof"
+                          className="brutal-input py-2 text-xs flex items-center gap-2 cursor-pointer truncate flex-1"
+                        >
+                          <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {transferProof ? transferProof.name : 'Pilih JPG / PNG / WEBP'}
+                          </span>
+                        </label>
+                        {transferProof ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTransferProof(null);
+                              if (proofInputRef.current) {
+                                proofInputRef.current.value = '';
+                              }
+                            }}
+                            aria-label="Hapus bukti transfer terpilih"
+                            title="Hapus file"
+                            className="p-2 rounded-xl border-2 border-ink bg-white hover:bg-red-600 hover:text-white transition-colors shrink-0"
+                          >
+                            <X className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </div>
                       <input
+                        ref={proofInputRef}
                         id="tf-proof"
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
                         className="sr-only"
-                        onChange={(e) => setTransferProof(e.target.files?.[0] ?? null)}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] ?? null;
+                          if (file && file.size > 2 * 1024 * 1024) {
+                            toast.error('Ukuran file bukti maksimal 2MB.');
+                            e.target.value = '';
+                            return;
+                          }
+                          setTransferProof(file);
+                        }}
                       />
                     </div>
                   </div>

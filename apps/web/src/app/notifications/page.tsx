@@ -140,6 +140,7 @@ export default function NotificationsPage() {
               <button
                 key={opt.value}
                 type="button"
+                aria-pressed={readFilter === opt.value}
                 onClick={() => {
                   setReadFilter(opt.value);
                   setPage(1);

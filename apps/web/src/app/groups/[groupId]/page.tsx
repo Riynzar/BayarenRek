@@ -16,12 +16,13 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { AppShell } from '@/components/layout/app-shell';
+import { AppShell, FAB_ACTION_EVENT } from '@/components/layout/app-shell';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   EmptyState,
   ErrorState,
@@ -113,6 +114,11 @@ export default function GroupDetailPage() {
   const [editDesc, setEditDesc] = useState('');
   const [memberIdentifier, setMemberIdentifier] = useState('');
   const [selectedFriendId, setSelectedFriendId] = useState('');
+  const [confirmState, setConfirmState] = useState<
+    | null
+    | { type: 'delete-group' }
+    | { type: 'remove-member'; userId: string; name: string; isSelf: boolean }
+  >(null);
 
   const createEventAnchorRef = useRef<HTMLDivElement>(null);
   const editGroupFormRef = useRef<HTMLDivElement>(null);
@@ -126,7 +132,7 @@ export default function GroupDetailPage() {
     };
   }, []);
 
-  const openAndScrollToCreateEvent = () => {
+  const openAndScrollToCreateEvent = useCallback(() => {
     setShowCreateEvent(true);
     setHighlightCreateForm(true);
     if (highlightTimerRef.current !== null) {
@@ -137,7 +143,27 @@ export default function GroupDetailPage() {
     }, 950);
 
     scrollToFormAndFocus(() => createEventAnchorRef.current, 'event-title', 92);
-  };
+  }, []);
+
+  useEffect(() => {
+    const onFabAction = () => {
+      openAndScrollToCreateEvent();
+    };
+    window.addEventListener(FAB_ACTION_EVENT, onFabAction);
+    return () => window.removeEventListener(FAB_ACTION_EVENT, onFabAction);
+  }, [openAndScrollToCreateEvent]);
+
+  useEffect(() => {
+    if (confirmState || (!showCreateEvent && !showEditGroup)) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowCreateEvent(false);
+        setShowEditGroup(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [confirmState, showCreateEvent, showEditGroup]);
 
   const groupQuery = useQuery({
     queryKey: ['group', groupId],
@@ -229,11 +255,13 @@ export default function GroupDetailPage() {
   const deleteGroupMutation = useMutation({
     mutationFn: () => apiFetch(`/groups/${groupId}`, { method: 'DELETE' }),
     onSuccess: () => {
+      setConfirmState(null);
       queryClient.invalidateQueries({ queryKey: ['groups'] });
       toast.success('Grup dihapus.');
       router.replace('/groups');
     },
     onError: (err) => {
+      setConfirmState(null);
       toast.error(err instanceof ApiError ? err.message : 'Gagal menghapus grup.');
     },
   });
@@ -263,6 +291,7 @@ export default function GroupDetailPage() {
         method: 'DELETE',
       }),
     onSuccess: (_data, targetUserId) => {
+      setConfirmState(null);
       queryClient.invalidateQueries({ queryKey: ['group', groupId] });
       queryClient.invalidateQueries({ queryKey: ['groups'] });
       if (targetUserId === user?.id) {
@@ -273,6 +302,7 @@ export default function GroupDetailPage() {
       }
     },
     onError: (err) => {
+      setConfirmState(null);
       toast.error(
         err instanceof ApiError ? err.message : 'Gagal menghapus anggota.',
       );
@@ -383,15 +413,7 @@ export default function GroupDetailPage() {
                     <button
                       type="button"
                       disabled={deleteGroupMutation.isPending}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            'Yakin ingin menghapus grup ini beserta seluruh event di dalamnya?',
-                          )
-                        ) {
-                          deleteGroupMutation.mutate();
-                        }
-                      }}
+                      onClick={() => setConfirmState({ type: 'delete-group' })}
                       className="brutal-btn bg-coral px-3.5 py-2 text-xs text-ink"
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -762,7 +784,14 @@ export default function GroupDetailPage() {
                             <button
                               type="button"
                               disabled={removeMemberMutation.isPending}
-                              onClick={() => removeMemberMutation.mutate(m.userId)}
+                              onClick={() =>
+                                setConfirmState({
+                                  type: 'remove-member',
+                                  userId: m.userId,
+                                  name: m.user.name,
+                                  isSelf: m.userId === user?.id,
+                                })
+                              }
                               aria-label={
                                 m.userId === user?.id
                                   ? 'Keluar dari grup'
@@ -853,6 +882,43 @@ export default function GroupDetailPage() {
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={
+          confirmState?.type === 'delete-group'
+            ? `Hapus grup "${group?.name ?? ''}"?`
+            : confirmState?.type === 'remove-member' && confirmState.isSelf
+              ? `Keluar dari grup "${group?.name ?? ''}"?`
+              : `Keluarkan ${confirmState?.type === 'remove-member' ? confirmState.name : ''}?`
+        }
+        description={
+          confirmState?.type === 'delete-group'
+            ? 'Semua event, pengeluaran, dan riwayat patungan di dalam grup ini akan dihapus permanen dan tidak bisa dikembalikan.'
+            : confirmState?.type === 'remove-member' && confirmState.isSelf
+              ? 'Kamu tidak akan lagi melihat daftar event grup ini kecuali diundang kembali oleh admin.'
+              : 'Anggota ini tidak akan lagi memiliki akses ke grup dan event baru di dalamnya.'
+        }
+        confirmLabel={
+          confirmState?.type === 'delete-group'
+            ? 'Hapus Grup'
+            : confirmState?.type === 'remove-member' && confirmState.isSelf
+              ? 'Keluar dari Grup'
+              : 'Keluarkan Anggota'
+        }
+        isPending={
+          deleteGroupMutation.isPending || removeMemberMutation.isPending
+        }
+        onCancel={() => setConfirmState(null)}
+        onConfirm={() => {
+          if (!confirmState) return;
+          if (confirmState.type === 'delete-group') {
+            deleteGroupMutation.mutate();
+          } else {
+            removeMemberMutation.mutate(confirmState.userId);
+          }
+        }}
+      />
     </AppShell>
   );
 }

@@ -4,12 +4,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Calendar, Plus, Search, Users, X } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { AppShell } from '@/components/layout/app-shell';
+import { AppShell, FAB_ACTION_EVENT } from '@/components/layout/app-shell';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import {
   EmptyState,
@@ -48,6 +48,7 @@ type CreateGroupForm = z.infer<typeof createGroupSchema>;
 
 function GroupsContent() {
   const { user } = useAuth();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [q, setQ] = useState('');
@@ -58,6 +59,17 @@ function GroupsContent() {
   const createGroupAnchorRef = useRef<HTMLElement>(null);
   const highlightTimerRef = useRef<number | null>(null);
 
+  const {
+    register,
+    handleSubmit,
+    reset,
+    clearErrors,
+    formState: { errors },
+  } = useForm<CreateGroupForm>({
+    resolver: zodResolver(createGroupSchema),
+    defaultValues: { name: '', description: '' },
+  });
+
   useEffect(() => {
     return () => {
       if (highlightTimerRef.current !== null) {
@@ -66,7 +78,7 @@ function GroupsContent() {
     };
   }, []);
 
-  const openAndScrollToCreateGroup = () => {
+  const openAndScrollToCreateGroup = useCallback(() => {
     setShowCreate(true);
     setHighlightCreateForm(true);
     if (highlightTimerRef.current !== null) {
@@ -76,23 +88,42 @@ function GroupsContent() {
       setHighlightCreateForm(false);
     }, 950);
     scrollToFormAndFocus(() => createGroupAnchorRef.current, 'group-name', 92);
-  };
+  }, []);
+
+  const closeCreateGroup = useCallback(() => {
+    setShowCreate(false);
+    clearErrors();
+    if (searchParams.get('create')) {
+      router.replace('/groups', { scroll: false });
+    }
+  }, [clearErrors, router, searchParams]);
 
   useEffect(() => {
     if (searchParams.get('create') === '1') {
       openAndScrollToCreateGroup();
+      // Immediately clear ?create=1 via replace so cancelling and tapping + again always works.
+      router.replace('/groups', { scroll: false });
     }
-  }, [searchParams]);
+  }, [searchParams, openAndScrollToCreateGroup, router]);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<CreateGroupForm>({
-    resolver: zodResolver(createGroupSchema),
-    defaultValues: { name: '', description: '' },
-  });
+  useEffect(() => {
+    const onFabAction = () => {
+      openAndScrollToCreateGroup();
+    };
+    window.addEventListener(FAB_ACTION_EVENT, onFabAction);
+    return () => window.removeEventListener(FAB_ACTION_EVENT, onFabAction);
+  }, [openAndScrollToCreateGroup]);
+
+  useEffect(() => {
+    if (!showCreate) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeCreateGroup();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [showCreate, closeCreateGroup]);
 
   const groupsQuery = useQuery({
     queryKey: ['groups', q, page],
@@ -157,7 +188,7 @@ function GroupsContent() {
             aria-expanded={showCreate}
             onClick={() => {
               if (showCreate) {
-                setShowCreate(false);
+                closeCreateGroup();
               } else {
                 openAndScrollToCreateGroup();
               }
@@ -253,7 +284,7 @@ function GroupsContent() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowCreate(false)}
+                  onClick={closeCreateGroup}
                   className="brutal-btn bg-white px-4 py-2.5 text-sm text-ink"
                 >
                   Batal

@@ -2,10 +2,11 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { ImagePlus, Plus, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatRupiah } from '@/lib/format';
+import { scrollToFormAndFocus, smoothScrollToElement } from '@/lib/scroll';
 
 export interface EventMemberOption {
   userId: string;
@@ -120,6 +121,15 @@ export function ExpenseForm({
   });
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const errorAlertRef = useRef<HTMLDivElement>(null);
+  const receiptInputRef = useRef<HTMLInputElement>(null);
+
+  const reportValidationError = (msg: string) => {
+    setValidationError(msg);
+    window.requestAnimationFrame(() => {
+      smoothScrollToElement(errorAlertRef.current, 108);
+    });
+  };
 
   const computedSubtotal =
     splitType === 'EQUAL'
@@ -206,38 +216,38 @@ export function ExpenseForm({
     setValidationError(null);
 
     if (title.trim().length < 2) {
-      setValidationError('Judul pengeluaran minimal 2 karakter.');
+      reportValidationError('Judul pengeluaran minimal 2 karakter.');
       return;
     }
     if (discountNum > computedSubtotal + taxNum) {
-      setValidationError('Diskon tidak boleh melebihi subtotal + pajak & servis.');
+      reportValidationError('Diskon tidak boleh melebihi subtotal + pajak & servis.');
       return;
     }
     if (splitType === 'EQUAL') {
       if (computedSubtotal <= 0) {
-        setValidationError('Subtotal harus lebih dari Rp0.');
+        reportValidationError('Subtotal harus lebih dari Rp0.');
         return;
       }
       if (participantIds.length === 0) {
-        setValidationError('Pilih minimal satu anggota untuk bagi rata.');
+        reportValidationError('Pilih minimal satu anggota untuk bagi rata.');
         return;
       }
     } else {
       if (items.length === 0) {
-        setValidationError('Tambahkan minimal satu item.');
+        reportValidationError('Tambahkan minimal satu item.');
         return;
       }
       for (const item of items) {
         if (!item.name.trim()) {
-          setValidationError('Semua item wajib memiliki nama.');
+          reportValidationError('Semua item wajib memiliki nama.');
           return;
         }
         if (item.quantity < 1) {
-          setValidationError(`Jumlah item "${item.name}" minimal 1.`);
+          reportValidationError(`Jumlah item "${item.name}" minimal 1.`);
           return;
         }
         if (item.assignedUserIds.length === 0) {
-          setValidationError(
+          reportValidationError(
             `Pilih minimal satu penerima untuk item "${item.name}".`,
           );
           return;
@@ -273,8 +283,9 @@ export function ExpenseForm({
 
       {validationError ? (
         <div
+          ref={errorAlertRef}
           role="alert"
-          className="p-3 rounded-xl border-2 border-ink bg-rose-100 text-xs font-bold text-ink"
+          className="p-3 rounded-xl border-2 border-ink bg-rose-100 text-xs font-bold text-ink scroll-mt-28"
         >
           {validationError}
         </div>
@@ -338,6 +349,7 @@ export function ExpenseForm({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
+              aria-pressed={splitType === 'EQUAL'}
               onClick={() => setSplitType('EQUAL')}
               className={`brutal-btn py-2 text-xs ${
                 splitType === 'EQUAL' ? 'bg-butter text-ink' : 'bg-white text-slate-700'
@@ -347,6 +359,7 @@ export function ExpenseForm({
             </button>
             <button
               type="button"
+              aria-pressed={splitType === 'ITEMIZED'}
               onClick={() => setSplitType('ITEMIZED')}
               className={`brutal-btn py-2 text-xs ${
                 splitType === 'ITEMIZED' ? 'bg-butter text-ink' : 'bg-white text-slate-700'
@@ -387,6 +400,7 @@ export function ExpenseForm({
                   <button
                     key={m.userId}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => toggleParticipant(m.userId)}
                     className={`px-3 py-1.5 rounded-full text-xs font-bold border-2 border-ink transition-colors ${
                       selected
@@ -409,12 +423,18 @@ export function ExpenseForm({
             </span>
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                const nextIdx = items.length;
                 setItems((prev) => [
                   ...prev,
                   { name: '', quantity: 1, price: 0, assignedUserIds: allMemberIds },
-                ])
-              }
+                ]);
+                scrollToFormAndFocus(
+                  () => document.getElementById(`item-name-${nextIdx}`),
+                  `item-name-${nextIdx}`,
+                  140,
+                );
+              }}
               className="brutal-btn bg-white px-3 py-1 text-xs text-ink"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -526,6 +546,7 @@ export function ExpenseForm({
                         <button
                           key={m.userId}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => toggleItemAssignee(idx, m.userId)}
                           className={`px-2.5 py-1 rounded-full text-[11px] font-bold border-[1.5px] border-ink ${
                             active ? 'bg-sky text-ink' : 'bg-slate-50 text-slate-500'
@@ -577,21 +598,48 @@ export function ExpenseForm({
           <label htmlFor="exp-receipt" className="text-xs font-bold text-ink">
             Foto Struk (Opsional, maks 2MB)
           </label>
-          <label
-            htmlFor="exp-receipt"
-            className="brutal-input py-2 text-xs flex items-center gap-2 cursor-pointer truncate"
-          >
-            <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">
-              {receiptFile ? receiptFile.name : 'Pilih JPG / PNG / WEBP'}
-            </span>
-          </label>
+          <div className="flex items-center gap-1.5">
+            <label
+              htmlFor="exp-receipt"
+              className="brutal-input py-2 text-xs flex items-center gap-2 cursor-pointer truncate flex-1"
+            >
+              <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {receiptFile ? receiptFile.name : 'Pilih JPG / PNG / WEBP'}
+              </span>
+            </label>
+            {receiptFile ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setReceiptFile(null);
+                  if (receiptInputRef.current) {
+                    receiptInputRef.current.value = '';
+                  }
+                }}
+                aria-label="Hapus foto struk terpilih"
+                title="Hapus file"
+                className="p-2 rounded-xl border-2 border-ink bg-white hover:bg-red-600 hover:text-white transition-colors shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
           <input
+            ref={receiptInputRef}
             id="exp-receipt"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             className="sr-only"
-            onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              if (file && file.size > 2 * 1024 * 1024) {
+                toast.error('Ukuran foto struk maksimal 2MB.');
+                e.target.value = '';
+                return;
+              }
+              setReceiptFile(file);
+            }}
           />
         </div>
       </div>

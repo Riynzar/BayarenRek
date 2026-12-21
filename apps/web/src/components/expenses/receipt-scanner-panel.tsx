@@ -3,7 +3,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ScanLine, Sparkles, Upload, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -23,6 +23,7 @@ export function ReceiptScannerPanel({
   const reducedMotion = useReducedMotion();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!selectedFile) {
@@ -98,11 +99,20 @@ export function ReceiptScannerPanel({
           <span className="text-xs text-slate-500">Maksimal ukuran 2MB</span>
         </label>
         <input
+          ref={fileInputRef}
           id="ocr-receipt-input"
           type="file"
           accept="image/jpeg,image/png,image/webp"
           className="sr-only"
-          onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            const file = e.target.files?.[0] ?? null;
+            if (file && file.size > 2 * 1024 * 1024) {
+              toast.error('Ukuran foto struk maksimal 2MB.');
+              e.target.value = '';
+              return;
+            }
+            setSelectedFile(file);
+          }}
         />
 
         {previewUrl ? (
@@ -152,6 +162,21 @@ export function ReceiptScannerPanel({
             <ScanLine className="w-4 h-4" aria-hidden="true" />
             {scanMutation.isPending ? 'Memindai Struk...' : 'Mulai Scan Struk'}
           </button>
+          {selectedFile ? (
+            <button
+              type="button"
+              disabled={scanMutation.isPending}
+              onClick={() => {
+                setSelectedFile(null);
+                if (fileInputRef.current) {
+                  fileInputRef.current.value = '';
+                }
+              }}
+              className="brutal-btn bg-white hover:bg-rose-50 px-4 py-2.5 text-sm text-ink"
+            >
+              Hapus Foto
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={onClose}

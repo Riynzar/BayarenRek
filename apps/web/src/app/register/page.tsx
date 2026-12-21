@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Eye,
+  EyeOff,
   Mail,
   RefreshCw,
   ShieldCheck,
@@ -66,6 +68,7 @@ export default function RegisterPage() {
   const [otpError, setOtpError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [focusedField, setFocusedField] = useState<'none' | 'other' | 'password' | 'otp'>('none');
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -177,9 +180,12 @@ export default function RegisterPage() {
   } else if (requestOtpMutation.isPending) {
     oyenMood = 'curious';
     oyenSpeech = 'Bentar, Oyen kirim kode ke emailmu sek~';
-  } else if (focusedField === 'password') {
+  } else if (focusedField === 'password' && !showPassword) {
     oyenMood = 'cover-eyes';
     oyenSpeech = 'Rahasia! Oyen tutup mata sek~';
+  } else if (focusedField === 'password' && showPassword) {
+    oyenMood = 'curious';
+    oyenSpeech = 'Psst, pastiin gak ada yang ngintip ya rek!';
   } else if (hasDetailsError) {
     oyenMood = 'shocked';
     oyenSpeech = 'Cek dulu isian yang merah ya, rek!';
@@ -214,7 +220,7 @@ export default function RegisterPage() {
             mood={oyenMood}
             size={108}
             speech={oyenSpeech}
-            trackCursor={focusedField !== 'password'}
+            trackCursor={focusedField !== 'password' || showPassword}
           />
         </div>
 
@@ -355,23 +361,38 @@ export default function RegisterPage() {
                   <label htmlFor="password" className="block text-sm font-bold text-ink">
                     Password
                   </label>
-                  <input
-                    id="password"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Min 8 karakter, ada huruf & angka"
-                    aria-invalid={Boolean(errors.password)}
-                    aria-describedby={
-                      errors.password ? 'reg-password-error' : undefined
-                    }
-                    className="brutal-input"
-                    {...passwordField}
-                    onFocus={() => setFocusedField('password')}
-                    onBlur={(e) => {
-                      passwordField.onBlur(e);
-                      setFocusedField('none');
-                    }}
-                  />
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      placeholder="Min 8 karakter, ada huruf & angka"
+                      aria-invalid={Boolean(errors.password)}
+                      aria-describedby={
+                        errors.password ? 'reg-password-error' : undefined
+                      }
+                      className="brutal-input pr-11"
+                      {...passwordField}
+                      onFocus={() => setFocusedField('password')}
+                      onBlur={(e) => {
+                        passwordField.onBlur(e);
+                        setFocusedField('none');
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                      aria-pressed={showPassword}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-600 hover:text-ink hover:bg-slate-100 transition-colors"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="w-4 h-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
                   {errors.password ? (
                     <p
                       id="reg-password-error"
@@ -456,7 +477,7 @@ export default function RegisterPage() {
 
                 <button
                   type="submit"
-                  disabled={registerMutation.isPending || otpCode.length !== 6}
+                  disabled={registerMutation.isPending}
                   className="brutal-btn w-full bg-lime text-ink py-3 px-4 text-base"
                 >
                   <ShieldCheck className="w-4 h-4" aria-hidden="true" />

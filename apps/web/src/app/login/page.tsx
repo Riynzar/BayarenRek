@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, LogIn } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LogIn } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -28,6 +28,7 @@ export default function LoginPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [focusedField, setFocusedField] = useState<'none' | 'email' | 'password'>('none');
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -67,9 +68,12 @@ export default function LoginPage() {
   if (loginMutation.isPending) {
     oyenMood = 'celebrate';
     oyenSpeech = 'Gass, bentar lagi masuk~';
-  } else if (focusedField === 'password') {
+  } else if (focusedField === 'password' && !showPassword) {
     oyenMood = 'cover-eyes';
     oyenSpeech = 'Gak ngintip passwordmu kok, rek!';
+  } else if (focusedField === 'password' && showPassword) {
+    oyenMood = 'curious';
+    oyenSpeech = 'Psst, pastiin gak ada yang ngintip ya rek!';
   } else if (hasError) {
     oyenMood = 'shocked';
     oyenSpeech = 'Eh, cek lagi email atau passwordmu!';
@@ -103,7 +107,7 @@ export default function LoginPage() {
             mood={oyenMood}
             size={112}
             speech={oyenSpeech}
-            trackCursor={focusedField !== 'password'}
+            trackCursor={focusedField !== 'password' || showPassword}
           />
         </div>
 
@@ -154,23 +158,38 @@ export default function LoginPage() {
               <label htmlFor="password" className="block text-sm font-bold text-ink">
                 Password
               </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Minimal 8 karakter"
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby={
-                  errors.password ? 'login-password-error' : undefined
-                }
-                className="brutal-input"
-                {...passwordField}
-                onFocus={() => setFocusedField('password')}
-                onBlur={(e) => {
-                  passwordField.onBlur(e);
-                  setFocusedField('none');
-                }}
-              />
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="Minimal 8 karakter"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={
+                    errors.password ? 'login-password-error' : undefined
+                  }
+                  className="brutal-input pr-11"
+                  {...passwordField}
+                  onFocus={() => setFocusedField('password')}
+                  onBlur={(e) => {
+                    passwordField.onBlur(e);
+                    setFocusedField('none');
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                  aria-pressed={showPassword}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-600 hover:text-ink hover:bg-slate-100 transition-colors"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
               {errors.password ? (
                 <p
                   id="login-password-error"

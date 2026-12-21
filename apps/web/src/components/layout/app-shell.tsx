@@ -22,6 +22,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { getProtectedFileUrl } from '@/lib/api';
 import { getInitials } from '@/lib/format';
 
+export const FAB_ACTION_EVENT = 'bayarenrek:fab-action';
+
 const NAV_LINKS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/groups', label: 'Grup', icon: Users },
@@ -61,6 +63,24 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
 
+  const isGroupsIndex = pathname === '/groups';
+  const isGroupDetail = /^\/groups\/[^/]+$/.test(pathname);
+  const isEventDetail = /^\/events\/[^/]+$/.test(pathname);
+
+  const fabLabel = isEventDetail
+    ? 'Catat pengeluaran baru'
+    : isGroupDetail
+      ? 'Tambah event baru'
+      : 'Buat grup baru';
+
+  const handleMobileFabClick = () => {
+    if (isGroupsIndex || isGroupDetail || isEventDetail) {
+      window.dispatchEvent(new CustomEvent(FAB_ACTION_EVENT));
+      return;
+    }
+    router.push('/groups?create=1');
+  };
+
   return (
     <div className="min-h-screen bg-canvas pb-28 md:pb-12">
       {/* Desktop Floating Top Pill Navbar */}
@@ -87,6 +107,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? 'page' : undefined}
                   className={`inline-flex items-center gap-1.5 lg:gap-2 px-3 lg:px-3.5 py-1.5 lg:py-2 rounded-full text-xs lg:text-sm font-bold border-2 whitespace-nowrap shrink-0 transition-colors ${
                     active
                       ? 'bg-butter border-ink text-ink shadow-brutal-sm'
@@ -213,6 +234,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="bg-white border-2 border-ink rounded-2xl shadow-brutal px-2 py-2 grid grid-cols-5 items-center">
           <Link
             href="/dashboard"
+            aria-current={isActive('/dashboard') ? 'page' : undefined}
             className={`flex flex-col items-center gap-0.5 py-1 rounded-xl text-[11px] font-bold ${
               isActive('/dashboard') ? 'bg-butter text-ink' : 'text-slate-600'
             }`}
@@ -223,6 +245,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <Link
             href="/groups"
+            aria-current={isActive('/groups') ? 'page' : undefined}
             className={`flex flex-col items-center gap-0.5 py-1 rounded-xl text-[11px] font-bold ${
               isActive('/groups') ? 'bg-butter text-ink' : 'text-slate-600'
             }`}
@@ -232,17 +255,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
 
           <div className="flex justify-center -mt-6">
-            <Link
-              href="/groups?create=1"
-              aria-label="Buat grup atau catat pengeluaran baru"
+            <button
+              type="button"
+              onClick={handleMobileFabClick}
+              aria-label={fabLabel}
+              title={fabLabel}
               className="brutal-btn w-12 h-12 rounded-full bg-butter text-ink flex items-center justify-center"
             >
               <Plus className="w-6 h-6 stroke-[2.75]" aria-hidden="true" />
-            </Link>
+            </button>
           </div>
 
           <Link
             href="/debts"
+            aria-current={isActive('/debts') ? 'page' : undefined}
             className={`flex flex-col items-center gap-0.5 py-1 rounded-xl text-[11px] font-bold ${
               isActive('/debts') ? 'bg-butter text-ink' : 'text-slate-600'
             }`}
@@ -253,6 +279,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <Link
             href="/friends"
+            aria-current={isActive('/friends') ? 'page' : undefined}
             className={`flex flex-col items-center gap-0.5 py-1 rounded-xl text-[11px] font-bold ${
               isActive('/friends') ? 'bg-butter text-ink' : 'text-slate-600'
             }`}

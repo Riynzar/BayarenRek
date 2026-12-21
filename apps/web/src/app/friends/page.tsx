@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/app-shell';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   EmptyState,
   ErrorState,
@@ -56,6 +57,11 @@ export default function FriendsPage() {
 
   const [searchQ, setSearchQ] = useState('');
   const [searchPage, setSearchPage] = useState(1);
+  const [removeTarget, setRemoveTarget] = useState<{
+    id: string;
+    name: string;
+    isFriend: boolean;
+  } | null>(null);
 
   const friendsQuery = useQuery({
     queryKey: ['friends', tab, filterQ, page],
@@ -148,10 +154,12 @@ export default function FriendsPage() {
     mutationFn: (id: string) =>
       apiFetch(`/friends/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
+      setRemoveTarget(null);
       invalidateFriends();
       toast.success('Berhasil dihapus dari daftar.');
     },
     onError: (err) => {
+      setRemoveTarget(null);
       toast.error(err instanceof ApiError ? err.message : 'Gagal menghapus.');
     },
   });
@@ -413,7 +421,17 @@ export default function FriendsPage() {
                       <button
                         type="button"
                         disabled={removeMutation.isPending}
-                        onClick={() => removeMutation.mutate(item.id)}
+                        onClick={() => {
+                          if (tab === 'ACCEPTED') {
+                            setRemoveTarget({
+                              id: item.id,
+                              name: item.user.name,
+                              isFriend: true,
+                            });
+                          } else {
+                            removeMutation.mutate(item.id);
+                          }
+                        }}
                         className="brutal-btn bg-white hover:bg-coral px-3 py-1.5 text-xs text-ink"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -432,6 +450,20 @@ export default function FriendsPage() {
           )}
         </section>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(removeTarget)}
+        title={`Hapus ${removeTarget?.name ?? ''} dari daftar teman?`}
+        description="Riwayat grup & transaksi yang sudah ada tetap aman, tapi kamu perlu mengirim ulang permintaan pertemanan jika ingin berteman lagi."
+        confirmLabel="Hapus Teman"
+        isPending={removeMutation.isPending}
+        onCancel={() => setRemoveTarget(null)}
+        onConfirm={() => {
+          if (removeTarget) {
+            removeMutation.mutate(removeTarget.id);
+          }
+        }}
+      />
     </AppShell>
   );
 }

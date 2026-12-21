@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   EditableExpenseData,
@@ -29,8 +29,9 @@ import {
   ReceiptScannerPanel,
   ScannedReceiptOutput,
 } from '@/components/expenses/receipt-scanner-panel';
-import { AppShell } from '@/components/layout/app-shell';
+import { AppShell, FAB_ACTION_EVENT } from '@/components/layout/app-shell';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   EmptyState,
   ErrorState,
@@ -165,6 +166,11 @@ export default function EventDetailPage() {
   const [highlightPanel, setHighlightPanel] = useState<
     'none' | 'expense' | 'scanner'
   >('none');
+  const [confirmState, setConfirmState] = useState<
+    | null
+    | { type: 'delete-event' }
+    | { type: 'delete-expense'; id: string; title: string }
+  >(null);
 
   const scannerAnchorRef = useRef<HTMLDivElement>(null);
   const expenseFormAnchorRef = useRef<HTMLDivElement>(null);
@@ -179,7 +185,7 @@ export default function EventDetailPage() {
     };
   }, []);
 
-  const flashPanel = (panel: 'expense' | 'scanner') => {
+  const flashPanel = useCallback((panel: 'expense' | 'scanner') => {
     setHighlightPanel(panel);
     if (highlightTimerRef.current !== null) {
       window.clearTimeout(highlightTimerRef.current);
@@ -187,22 +193,52 @@ export default function EventDetailPage() {
     highlightTimerRef.current = window.setTimeout(() => {
       setHighlightPanel('none');
     }, 950);
-  };
+  }, []);
 
-  const openAndScrollToExpenseForm = () => {
+  const openAndScrollToExpenseForm = useCallback(() => {
     setShowScanner(false);
     setShowAddForm(true);
     flashPanel('expense');
     scrollToFormAndFocus(() => expenseFormAnchorRef.current, 'exp-title', 92);
-  };
+  }, [flashPanel]);
 
-  const openAndScrollToScanner = () => {
+  const openAndScrollToScanner = useCallback(() => {
     setEditingExpense(null);
     setShowAddForm(false);
     setShowScanner(true);
     flashPanel('scanner');
     scrollToFormAndFocus(() => scannerAnchorRef.current, undefined, 92);
-  };
+  }, [flashPanel]);
+
+  useEffect(() => {
+    const onFabAction = () => {
+      setEditingExpense(null);
+      setScannedData(null);
+      openAndScrollToExpenseForm();
+    };
+    window.addEventListener(FAB_ACTION_EVENT, onFabAction);
+    return () => window.removeEventListener(FAB_ACTION_EVENT, onFabAction);
+  }, [openAndScrollToExpenseForm]);
+
+  useEffect(() => {
+    if (
+      confirmState ||
+      (!showAddForm && !editingExpense && !showScanner && !showEditEvent)
+    ) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowAddForm(false);
+        setEditingExpense(null);
+        setScannedData(null);
+        setShowScanner(false);
+        setShowEditEvent(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [confirmState, showAddForm, editingExpense, showScanner, showEditEvent]);
 
   const eventQuery = useQuery({
     queryKey: ['event', eventId],
@@ -245,10 +281,12 @@ export default function EventDetailPage() {
     mutationFn: (expenseId: string) =>
       apiFetch(`/expenses/${expenseId}`, { method: 'DELETE' }),
     onSuccess: () => {
+      setConfirmState(null);
       invalidateEventData();
       toast.success('Pengeluaran dihapus dan saldo diperbarui.');
     },
     onError: (err) => {
+      setConfirmState(null);
       toast.error(
         err instanceof ApiError ? err.message : 'Gagal menghapus pengeluaran.',
       );
@@ -283,6 +321,7 @@ export default function EventDetailPage() {
   const deleteEventMutation = useMutation({
     mutationFn: () => apiFetch(`/events/${eventId}`, { method: 'DELETE' }),
     onSuccess: () => {
+      setConfirmState(null);
       if (event) {
         queryClient.invalidateQueries({ queryKey: ['group-events', event.groupId] });
       }
@@ -291,6 +330,7 @@ export default function EventDetailPage() {
       router.replace(event ? `/groups/${event.groupId}` : '/groups');
     },
     onError: (err) => {
+      setConfirmState(null);
       toast.error(
         err instanceof ApiError ? err.message : 'Gagal menghapus event.',
       );
@@ -459,15 +499,7 @@ export default function EventDetailPage() {
                         <button
                           type="button"
                           disabled={deleteEventMutation.isPending}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Yakin ingin menghapus event "${event.title}" beserta seluruh pengeluarannya?`,
-                              )
-                            ) {
-                              deleteEventMutation.mutate();
-                            }
-                          }}
+                          onClick={() => setConfirmState({ type: 'delete-event' })}
                           className="brutal-btn bg-coral px-3 py-1.5 text-xs text-ink"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -953,15 +985,13 @@ export default function EventDetailPage() {
                                       ? 'Terkunci karena sudah ada pelunasan'
                                       : 'Hapus pengeluaran'
                                   }
-                                  onClick={() => {
-                                    if (
-                                      window.confirm(
-                                        `Hapus pengeluaran "${exp.title}"?`,
-                                      )
-                                    ) {
-                                      deleteExpenseMutation.mutate(exp.id);
-                                    }
-                                  }}
+                                  onClick={() =>
+                                    setConfirmState({
+                                      type: 'delete-expense',
+                                      id: exp.id,
+                                      title: exp.title,
+                                    })
+                                  }
                                   className="brutal-btn bg-coral px-3 py-1.5 text-xs text-ink"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1219,6 +1249,37 @@ export default function EventDetailPage() {
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={
+          confirmState?.type === 'delete-event'
+            ? `Hapus event "${event?.title ?? ''}"?`
+            : `Hapus pengeluaran "${confirmState?.type === 'delete-expense' ? confirmState.title : ''}"?`
+        }
+        description={
+          confirmState?.type === 'delete-event'
+            ? 'Semua catatan pengeluaran dan pembagian di event ini akan ikut terhapus permanen.'
+            : 'Pengeluaran ini akan dihapus permanen dan saldo seluruh anggota event langsung dihitung ulang.'
+        }
+        confirmLabel={
+          confirmState?.type === 'delete-event'
+            ? 'Hapus Event'
+            : 'Hapus Pengeluaran'
+        }
+        isPending={
+          deleteEventMutation.isPending || deleteExpenseMutation.isPending
+        }
+        onCancel={() => setConfirmState(null)}
+        onConfirm={() => {
+          if (!confirmState) return;
+          if (confirmState.type === 'delete-event') {
+            deleteEventMutation.mutate();
+          } else {
+            deleteExpenseMutation.mutate(confirmState.id);
+          }
+        }}
+      />
     </AppShell>
   );
 }
