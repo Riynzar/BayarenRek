@@ -1,0 +1,325 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, Calendar, Plus, Search, Users, X } from 'lucide-react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
+import { z } from 'zod';
+import { AppShell } from '@/components/layout/app-shell';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingCards,
+  PaginationBar,
+} from '@/components/ui/state-blocks';
+import { useAuth } from '@/hooks/use-auth';
+import { ApiError, apiFetch, PaginatedResponse } from '@/lib/api';
+
+interface GroupListItem {
+  id: string;
+  name: string;
+  description: string | null;
+  myRole: 'ADMIN' | 'MEMBER';
+  memberCount: number;
+  eventCount: number;
+  createdAt: string;
+}
+
+const createGroupSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Nama grup minimal 2 karakter.')
+    .max(80, 'Nama grup maksimal 80 karakter.'),
+  description: z
+    .string()
+    .trim()
+    .max(300, 'Deskripsi maksimal 300 karakter.')
+    .optional(),
+});
+
+type CreateGroupForm = z.infer<typeof createGroupSchema>;
+
+function GroupsContent() {
+  const { user } = useAuth();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const [showCreate, setShowCreate] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get('create') === '1') {
+      setShowCreate(true);
+    }
+  }, [searchParams]);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<CreateGroupForm>({
+    resolver: zodResolver(createGroupSchema),
+    defaultValues: { name: '', description: '' },
+  });
+
+  const groupsQuery = useQuery({
+    queryKey: ['groups', q, page],
+    enabled: Boolean(user),
+    queryFn: () => {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: '10',
+      });
+      if (q.trim()) {
+        params.set('q', q.trim());
+      }
+      return apiFetch<PaginatedResponse<GroupListItem>>(
+        `/groups?${params.toString()}`,
+      );
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (values: CreateGroupForm) =>
+      apiFetch('/groups', {
+        method: 'POST',
+        body: JSON.stringify(values),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      toast.success('Grup baru jadi, rek! Yuk undang teman-temanmu.');
+      reset();
+      setShowCreate(false);
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : 'Gagal membuat grup.');
+    },
+  });
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
+              Grup Patungan
+            </h1>
+            <p className="text-sm text-slate-600">
+              Kelompokkan event nongkrong, anak kos, atau liburan biar rapi.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowCreate((prev) => !prev)}
+            className="brutal-btn bg-butter px-4 py-2.5 text-sm text-ink self-start sm:self-auto"
+          >
+            {showCreate ? (
+              <>
+                <X className="w-4 h-4" aria-hidden="true" />
+                Tutup Form
+              </>
+            ) : (
+              <>
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                Buat Grup Baru
+              </>
+            )}
+          </button>
+        </div>
+
+        {showCreate ? (
+          <section className="brutal-card p-5 sm:p-6 bg-white space-y-4">
+            <h2 className="font-extrabold text-lg text-ink">Buat Grup Baru</h2>
+            <form
+              onSubmit={handleSubmit((values) => createMutation.mutate(values))}
+              className="space-y-4"
+              noValidate
+            >
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="group-name"
+                  className="block text-sm font-bold text-ink"
+                >
+                  Nama Grup
+                </label>
+                <input
+                  id="group-name"
+                  type="text"
+                  placeholder="Misal: Anak Kos, Liburan Malang"
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby={errors.name ? 'group-name-error' : undefined}
+                  className="brutal-input"
+                  {...register('name')}
+                />
+                {errors.name ? (
+                  <p
+                    id="group-name-error"
+                    className="text-xs font-semibold text-rose-600"
+                    role="alert"
+                  >
+                    {errors.name.message}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="group-desc"
+                  className="block text-sm font-bold text-ink"
+                >
+                  Deskripsi (Opsional)
+                </label>
+                <textarea
+                  id="group-desc"
+                  rows={2}
+                  placeholder="Catatan singkat tentang grup ini"
+                  className="brutal-input"
+                  {...register('description')}
+                />
+                {errors.description ? (
+                  <p className="text-xs font-semibold text-rose-600" role="alert">
+                    {errors.description.message}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={createMutation.isPending}
+                  className="brutal-btn bg-lime px-5 py-2.5 text-sm text-ink"
+                >
+                  {createMutation.isPending ? 'Menyimpan...' : 'Simpan Grup'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(false)}
+                  className="brutal-btn bg-white px-4 py-2.5 text-sm text-ink"
+                >
+                  Batal
+                </button>
+              </div>
+            </form>
+          </section>
+        ) : null}
+
+        <div className="relative max-w-md">
+          <Search
+            className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Cari grup"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Cari nama grup..."
+            className="brutal-input pl-10"
+          />
+        </div>
+
+        {groupsQuery.isLoading ? (
+          <LoadingCards count={3} />
+        ) : groupsQuery.isError ? (
+          <ErrorState
+            message="Gagal memuat daftar grup."
+            onRetry={() => groupsQuery.refetch()}
+          />
+        ) : (groupsQuery.data?.data.length ?? 0) === 0 ? (
+          <EmptyState
+            icon={<Users className="w-6 h-6 text-ink" aria-hidden="true" />}
+            title="Belum ada grup nih, rek!"
+            description="Bikin grup patungan pertamamu buat catat makan bareng atau jalan-jalan."
+            action={
+              <button
+                type="button"
+                onClick={() => setShowCreate(true)}
+                className="brutal-btn bg-butter px-5 py-2.5 text-sm text-ink"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                Bikin Grup Sek!
+              </button>
+            }
+          />
+        ) : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {groupsQuery.data!.data.map((group) => (
+                <Link
+                  key={group.id}
+                  href={`/groups/${group.id}`}
+                  className="brutal-card p-5 bg-white hover:-translate-y-0.5 transition-transform flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="font-extrabold text-lg text-ink">
+                        {group.name}
+                      </h2>
+                      <span
+                        className={`brutal-badge ${
+                          group.myRole === 'ADMIN' ? 'bg-butter' : 'bg-sky'
+                        } text-ink`}
+                      >
+                        {group.myRole}
+                      </span>
+                    </div>
+                    {group.description ? (
+                      <p className="text-sm text-slate-600 line-clamp-2">
+                        {group.description}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3 border-t-2 border-dashed border-slate-200 text-xs font-bold text-slate-700">
+                    <div className="flex items-center gap-4">
+                      <span className="inline-flex items-center gap-1">
+                        <Users className="w-3.5 h-3.5" aria-hidden="true" />
+                        {group.memberCount} anggota
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                        {group.eventCount} event
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-ink">
+                      Buka
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+
+            <PaginationBar
+              meta={groupsQuery.data?.meta}
+              onPageChange={setPage}
+            />
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}
+
+export default function GroupsPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell>
+          <LoadingCards count={3} />
+        </AppShell>
+      }
+    >
+      <GroupsContent />
+    </Suspense>
+  );
+}

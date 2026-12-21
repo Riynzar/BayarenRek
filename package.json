@@ -1,0 +1,21 @@
+{
+  "name": "bayarenrek",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BayarenRek! — Split Bill & Group Expense Manager (Tak Talangi Sek, Tapi Bayaren Rek!)",
+  "scripts": {
+    "dev:api": "pnpm --filter bayarenrek-api start:dev",
+    "dev:web": "pnpm --filter bayarenrek-web dev",
+    "build": "pnpm -r build",
+    "build:api": "pnpm --filter bayarenrek-api build",
+    "build:web": "pnpm --filter bayarenrek-web build",
+    "test": "pnpm --filter bayarenrek-api test",
+    "test:e2e": "pnpm --filter bayarenrek-api test:e2e",
+    "test:cov": "pnpm --filter bayarenrek-api test:cov",
+    "db:up": "docker compose up -d postgres postgres-test mailpit",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter bayarenrek-api prisma:migrate",
+    "db:seed": "pnpm --filter bayarenrek-api prisma:seed",
+    "db:generate": "pnpm --filter bayarenrek-api prisma:generate"
+  }
+}

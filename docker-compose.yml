@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bayarenrek_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bayarenrek
+      POSTGRES_PASSWORD: bayarenrek_dev_password
+      POSTGRES_DB: bayarenrek_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - bayarenrek_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bayarenrek -d bayarenrek_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: bayarenrek_postgres_test
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bayarenrek
+      POSTGRES_PASSWORD: bayarenrek_dev_password
+      POSTGRES_DB: bayarenrek_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bayarenrek -d bayarenrek_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: bayarenrek_mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  ocr:
+    image: python:3.10-slim
+    container_name: bayarenrek_ocr
+    profiles:
+      - ocr
+    working_dir: /app
+    volumes:
+      - ./services/ocr:/app
+    environment:
+      OCR_MOCK: ${OCR_MOCK:-true}
+      OCR_PORT: 8000
+    ports:
+      - "8000:8000"
+    command: >
+      sh -c "pip install --no-cache-dir -r requirements.txt &&
+      uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"
+
+volumes:
+  bayarenrek_pgdata:

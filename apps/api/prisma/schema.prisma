@@ -1,0 +1,288 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum GroupRole {
+  ADMIN
+  MEMBER
+}
+
+enum EventStatus {
+  OPEN
+  SETTLED
+}
+
+enum ExpenseCategory {
+  FOOD
+  TRANSPORT
+  LODGING
+  SHOPPING
+  OTHER
+}
+
+enum SplitType {
+  EQUAL
+  ITEMIZED
+}
+
+enum SettlementMethod {
+  TRANSFER
+  OFFSET
+}
+
+enum SettlementStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  REJECTED
+}
+
+enum NotificationType {
+  FRIEND
+  GROUP
+  EXPENSE
+  SETTLEMENT
+  REMINDER
+}
+
+model User {
+  id               String   @id @default(cuid())
+  name             String
+  username         String   @unique
+  email            String   @unique
+  passwordHash     String
+  avatarPath       String?
+  pushSubscription Json?
+  createdAt        DateTime @default(now())
+
+  refreshTokens          RefreshToken[]
+  sentFriendRequests     Friendship[]    @relation("FriendshipRequester")
+  receivedFriendRequests Friendship[]    @relation("FriendshipAddressee")
+  createdGroups          Group[]         @relation("GroupCreator")
+  groupMemberships       GroupMember[]
+  createdEvents          Event[]         @relation("EventCreator")
+  paidExpenses           Expense[]       @relation("ExpensePayer")
+  createdExpenses        Expense[]       @relation("ExpenseCreator")
+  expenseShares          ExpenseShare[]
+  settlementsFrom        Settlement[]    @relation("SettlementFrom")
+  settlementsTo          Settlement[]    @relation("SettlementTo")
+  createdSettlements     Settlement[]    @relation("SettlementCreator")
+  notifications          Notification[]
+  remindersFrom          ReminderLog[]   @relation("ReminderFrom")
+  remindersTo            ReminderLog[]   @relation("ReminderTo")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  familyId  String
+  expiresAt DateTime
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Friendship {
+  id          String           @id @default(cuid())
+  requesterId String
+  addresseeId String
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([requesterId])
+  @@index([addresseeId])
+  @@index([status])
+}
+
+model Group {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  createdBy User          @relation("GroupCreator", fields: [createdById], references: [id])
+  members   GroupMember[]
+  events    Event[]
+
+  @@index([createdById])
+}
+
+model GroupMember {
+  id       String    @id @default(cuid())
+  groupId  String
+  userId   String
+  role     GroupRole @default(MEMBER)
+  joinedAt DateTime  @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([groupId])
+  @@index([userId])
+}
+
+model Event {
+  id          String      @id @default(cuid())
+  groupId     String
+  title       String
+  description String?
+  eventDate   DateTime
+  status      EventStatus @default(OPEN)
+  createdById String
+  createdAt   DateTime    @default(now())
+
+  group             Group         @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdBy         User          @relation("EventCreator", fields: [createdById], references: [id])
+  expenses          Expense[]
+  settlements       Settlement[]  @relation("SettlementEvent")
+  offsetSettlements Settlement[]  @relation("SettlementOffsetRefEvent")
+  reminderLogs      ReminderLog[]
+
+  @@index([groupId])
+  @@index([createdById])
+  @@index([status])
+  @@index([eventDate])
+}
+
+model Expense {
+  id                  String          @id @default(cuid())
+  eventId             String
+  paidById            String
+  createdById         String
+  title               String
+  category            ExpenseCategory @default(OTHER)
+  splitType           SplitType
+  subtotalAmount      Int
+  taxAndServiceAmount Int             @default(0)
+  discountAmount      Int             @default(0)
+  totalAmount         Int
+  receiptPath         String?
+  createdAt           DateTime        @default(now())
+
+  event     Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  paidBy    User           @relation("ExpensePayer", fields: [paidById], references: [id])
+  createdBy User           @relation("ExpenseCreator", fields: [createdById], references: [id])
+  items     ExpenseItem[]
+  shares    ExpenseShare[]
+
+  @@index([eventId])
+  @@index([paidById])
+  @@index([createdById])
+  @@index([category])
+}
+
+model ExpenseItem {
+  id              String   @id @default(cuid())
+  expenseId       String
+  name            String
+  quantity        Int
+  price           Int
+  assignedUserIds String[]
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([expenseId])
+}
+
+model ExpenseShare {
+  id         String @id @default(cuid())
+  expenseId  String
+  userId     String
+  amountOwed Int
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, userId])
+  @@index([expenseId])
+  @@index([userId])
+}
+
+model Settlement {
+  id               String           @id @default(cuid())
+  eventId          String
+  fromUserId       String
+  toUserId         String
+  amount           Int
+  method           SettlementMethod
+  status           SettlementStatus @default(PENDING_CONFIRMATION)
+  proofPath        String?
+  offsetRefEventId String?
+  offsetPairId     String?          @unique
+  note             String?
+  createdById      String
+  lastRemindedAt   DateTime?
+  createdAt        DateTime         @default(now())
+  confirmedAt      DateTime?
+
+  event          Event       @relation("SettlementEvent", fields: [eventId], references: [id], onDelete: Cascade)
+  offsetRefEvent Event?      @relation("SettlementOffsetRefEvent", fields: [offsetRefEventId], references: [id], onDelete: SetNull)
+  fromUser       User        @relation("SettlementFrom", fields: [fromUserId], references: [id])
+  toUser         User        @relation("SettlementTo", fields: [toUserId], references: [id])
+  createdBy      User        @relation("SettlementCreator", fields: [createdById], references: [id])
+  offsetPair     Settlement? @relation("SettlementOffsetPair", fields: [offsetPairId], references: [id], onDelete: SetNull)
+  pairedWith     Settlement? @relation("SettlementOffsetPair")
+
+  @@index([eventId])
+  @@index([fromUserId])
+  @@index([toUserId])
+  @@index([createdById])
+  @@index([status])
+  @@index([offsetRefEventId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  linkUrl   String
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([type])
+  @@index([isRead])
+  @@index([userId, isRead])
+}
+
+model ReminderLog {
+  id             String   @id @default(cuid())
+  eventId        String
+  fromUserId     String
+  toUserId       String
+  lastRemindedAt DateTime
+
+  event    Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  fromUser User  @relation("ReminderFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User  @relation("ReminderTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, fromUserId, toUserId])
+  @@index([eventId])
+  @@index([fromUserId])
+  @@index([toUserId])
+}

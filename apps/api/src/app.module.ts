@@ -1,0 +1,59 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AuthModule } from './auth/auth.module';
+import { OriginGuard } from './common/guards/origin.guard';
+import { DebtsModule } from './debts/debts.module';
+import { EventsModule } from './events/events.module';
+import { ExpensesModule } from './expenses/expenses.module';
+import { FilesModule } from './files/files.module';
+import { FriendsModule } from './friends/friends.module';
+import { GroupsModule } from './groups/groups.module';
+import { HealthController } from './health/health.controller';
+import { NotificationsModule } from './notifications/notifications.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { SettlementsModule } from './settlements/settlements.module';
+import { UsersModule } from './users/users.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ['.env', '../../.env'],
+    }),
+    ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60_000,
+        limit: Number(process.env.THROTTLE_LIMIT || 120),
+        // Avoid flaky 429s across sequential E2E suites while keeping throttling live in dev/prod.
+        skipIf: () => process.env.NODE_ENV === 'test',
+      },
+    ]),
+    PrismaModule,
+    NotificationsModule,
+    AuthModule,
+    UsersModule,
+    FilesModule,
+    FriendsModule,
+    GroupsModule,
+    EventsModule,
+    ExpensesModule,
+    SettlementsModule,
+    DebtsModule,
+  ],
+  controllers: [HealthController],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: OriginGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
+})
+export class AppModule {}

@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment variables (real secrets stay local only)
+.env
+.env.local
+.env.prod
+.env.*.local
+apps/api/.env
+apps/api/.env.prod
+apps/web/.env
+apps/web/.env.local
+services/ocr/.env
+
+# Local file uploads
+uploads/
+apps/api/uploads/
+
+# Build & cache outputs
+dist/
+build/
+.next/
+out/
+coverage/
+apps/api/coverage/
+apps/web/.next/
+*.tsbuildinfo
+
+# Python / OCR
+services/ocr/.venv/
+services/ocr/venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+pnpm-debug.log*
