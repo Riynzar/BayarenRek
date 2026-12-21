@@ -88,7 +88,7 @@ export function NotificationBell() {
         aria-haspopup="menu"
         className="relative w-10 h-10 rounded-full border-2 border-ink bg-white hover:bg-butter flex items-center justify-center shadow-brutal-sm transition-colors"
       >
-        <Bell className="w-4 h-4 text-ink" aria-hidden="true" />
+        <Bell className="w-6 h-6 text-ink" aria-hidden="true" />
         {unreadCount > 0 ? (
           <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-coral border-[1.5px] border-ink text-[11px] font-extrabold text-ink flex items-center justify-center">
             {unreadCount > 99 ? '99+' : unreadCount}

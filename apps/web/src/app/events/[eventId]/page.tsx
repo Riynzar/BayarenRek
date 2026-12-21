@@ -545,7 +545,7 @@ export default function EventDetailPage() {
                         </>
                       ) : (
                         <>
-                          <ScanLine className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <ScanLine className="w-5 h-5 shrink-0" aria-hidden="true" />
                           Scan Struk
                         </>
                       )}

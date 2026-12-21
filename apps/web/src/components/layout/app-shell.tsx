@@ -131,7 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       : 'border-transparent text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>
                 </Link>
               );
@@ -201,7 +201,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 isActive('/admin') ? 'bg-butter text-ink' : 'bg-lime text-ink'
               }`}
             >
-              <Shield className="w-4 h-4" aria-hidden="true" />
+              <Shield className="w-5 h-5" aria-hidden="true" />
             </Link>
           ) : null}
           <Link
@@ -209,7 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label="Notifikasi"
             className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-ink bg-white flex items-center justify-center shadow-brutal-sm"
           >
-            <Bell className="w-4 h-4 text-ink" aria-hidden="true" />
+            <Bell className="w-5 h-5 text-ink" aria-hidden="true" />
             {notificationBadgeCount > 0 ? (
               <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-coral border-[1.5px] border-ink text-[10px] font-extrabold text-ink flex items-center justify-center">
                 {notificationBadgeCount > 99 ? '99+' : notificationBadgeCount}
@@ -237,7 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {getInitials(user.name)}
               </span>
             )}
-            <Settings className="w-3.5 h-3.5 text-ink shrink-0" aria-hidden="true" />
+            <Settings className="w-4 h-4 text-ink shrink-0" aria-hidden="true" />
           </Link>
           <button
             type="button"
@@ -268,7 +268,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               isActive('/dashboard') ? 'bg-butter text-ink' : 'text-slate-600'
             }`}
           >
-            <LayoutDashboard className="w-4 h-4" aria-hidden="true" />
+            <LayoutDashboard className="w-6 h-6" aria-hidden="true" />
             <span>Home</span>
           </Link>
 
@@ -279,7 +279,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               isActive('/groups') ? 'bg-butter text-ink' : 'text-slate-600'
             }`}
           >
-            <Users className="w-4 h-4" aria-hidden="true" />
+            <Users className="w-6 h-6" aria-hidden="true" />
             <span>Grup</span>
           </Link>
 
@@ -302,7 +302,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               isActive('/debts') ? 'bg-butter text-ink' : 'text-slate-600'
             }`}
           >
-            <Wallet className="w-4 h-4" aria-hidden="true" />
+            <Wallet className="w-6 h-6" aria-hidden="true" />
             <span>Utang</span>
           </Link>
 
@@ -313,7 +313,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               isActive('/friends') ? 'bg-butter text-ink' : 'text-slate-600'
             }`}
           >
-            <UserPlus className="w-4 h-4" aria-hidden="true" />
+            <UserPlus className="w-6 h-6" aria-hidden="true" />
             <span>Teman</span>
           </Link>
         </div>

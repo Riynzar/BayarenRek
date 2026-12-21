@@ -150,14 +150,14 @@ export function ReceiptScannerPanel({
             htmlFor="ocr-receipt-camera-input"
             className="brutal-btn bg-butter text-ink py-3 px-3 text-xs cursor-pointer text-center"
           >
-            <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <Camera className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>{isPreparingPhoto ? 'Memproses...' : 'Buka Kamera'}</span>
           </label>
           <label
             htmlFor="ocr-receipt-input"
             className="brutal-btn bg-white text-ink py-3 px-3 text-xs cursor-pointer text-center"
           >
-            <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <Upload className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>Pilih Galeri</span>
           </label>
         </div>
@@ -167,7 +167,7 @@ export function ReceiptScannerPanel({
           htmlFor="ocr-receipt-input"
           className="hidden md:flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed border-ink bg-canvas hover:bg-butter/20 cursor-pointer transition-colors"
         >
-          <Upload className="w-6 h-6 text-ink" aria-hidden="true" />
+          <Upload className="w-9 h-9 text-ink" aria-hidden="true" />
           <span className="text-sm font-extrabold text-ink text-center break-all">
             {isPreparingPhoto
               ? 'Menyiapkan foto struk...'
@@ -327,7 +327,7 @@ export function ReceiptScannerPanel({
             onClick={() => selectedFile && scanMutation.mutate(selectedFile)}
             className="brutal-btn bg-lime px-5 py-2.5 text-sm text-ink"
           >
-            <ScanLine className="w-4 h-4" aria-hidden="true" />
+            <ScanLine className="w-5 h-5" aria-hidden="true" />
             {scanMutation.isPending ? 'Memindai Struk...' : 'Mulai Scan Struk'}
           </button>
           {selectedFile ? (

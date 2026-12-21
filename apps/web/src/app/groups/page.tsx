@@ -387,7 +387,7 @@ function GroupsContent() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <MailOpen className="w-5 h-5 text-ink" aria-hidden="true" />
+                <MailOpen className="w-7 h-7 text-ink" aria-hidden="true" />
                 <h2 className="font-extrabold text-base sm:text-lg text-ink">
                   Undangan Masuk Grup ({pendingInvitations.length})
                 </h2>

@@ -24,7 +24,7 @@ export default function HomePage() {
           <div className="flex flex-col-reverse md:flex-row items-center justify-between gap-6">
             <div className="space-y-5 flex-1 text-center md:text-left">
               <div className="inline-flex items-center gap-2 brutal-badge bg-butter text-ink">
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <Sparkles className="w-5 h-5" aria-hidden="true" />
                 <span>Split Bill &amp; Group Expense Manager</span>
               </div>
 
@@ -99,8 +99,8 @@ export default function HomePage() {
             }}
             className="brutal-card p-5 space-y-2 bg-white cursor-default"
           >
-            <div className="w-10 h-10 rounded-xl bg-butter border-2 border-ink flex items-center justify-center shadow-brutal-sm">
-              <Receipt className="w-5 h-5" aria-hidden="true" />
+            <div className="w-12 h-12 rounded-xl bg-butter border-2 border-ink flex items-center justify-center shadow-brutal-sm">
+              <Receipt className="w-8 h-8" aria-hidden="true" />
             </div>
             <h2 className="font-extrabold text-base">Bagi Rata &amp; Per Item</h2>
             <p className="text-sm text-slate-600">
@@ -120,8 +120,8 @@ export default function HomePage() {
             }}
             className="brutal-card p-5 space-y-2 bg-white cursor-default"
           >
-            <div className="w-10 h-10 rounded-xl bg-lime border-2 border-ink flex items-center justify-center shadow-brutal-sm">
-              <Wallet className="w-5 h-5" aria-hidden="true" />
+            <div className="w-12 h-12 rounded-xl bg-lime border-2 border-ink flex items-center justify-center shadow-brutal-sm">
+              <Wallet className="w-8 h-8" aria-hidden="true" />
             </div>
             <h2 className="font-extrabold text-base">Offset Sisa Utang</h2>
             <p className="text-sm text-slate-600">
@@ -142,8 +142,8 @@ export default function HomePage() {
             }}
             className="brutal-card p-5 space-y-2 bg-white cursor-default"
           >
-            <div className="w-10 h-10 rounded-xl bg-sky border-2 border-ink flex items-center justify-center shadow-brutal-sm">
-              <Users className="w-5 h-5" aria-hidden="true" />
+            <div className="w-12 h-12 rounded-xl bg-sky border-2 border-ink flex items-center justify-center shadow-brutal-sm">
+              <Users className="w-8 h-8" aria-hidden="true" />
             </div>
             <h2 className="font-extrabold text-base">Pengingat Santai</h2>
             <p className="text-sm text-slate-600">

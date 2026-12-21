@@ -40,7 +40,7 @@ export function EmptyState({
   return (
     <div className="brutal-card p-8 text-center flex flex-col items-center gap-3 bg-white">
       {icon ? (
-        <div className="w-12 h-12 rounded-2xl bg-butter border-2 border-ink shadow-brutal-sm flex items-center justify-center">
+        <div className="w-14 h-14 rounded-2xl bg-butter border-2 border-ink shadow-brutal-sm flex items-center justify-center [&>svg]:w-9 [&>svg]:h-9">
           {icon}
         </div>
       ) : (

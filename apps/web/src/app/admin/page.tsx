@@ -292,7 +292,7 @@ export default function AdminDashboardPage() {
             />
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 brutal-badge bg-lime text-ink">
-                <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                <Shield className="w-5 h-5" aria-hidden="true" />
                 Admin Website
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
@@ -323,7 +323,7 @@ export default function AdminDashboardPage() {
               onClick={() => reminderMutation.mutate()}
               className="brutal-btn bg-butter px-3.5 py-2 text-xs text-ink"
             >
-              <BellRing className="w-4 h-4" aria-hidden="true" />
+              <BellRing className="w-5 h-5" aria-hidden="true" />
               {reminderMutation.isPending
                 ? 'Menjalankan...'
                 : 'Jalankan Pengingat Utang'}
@@ -342,67 +342,87 @@ export default function AdminDashboardPage() {
         ) : (
           <>
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="brutal-card p-5 bg-sky/15 space-y-1">
-                <p className="text-xs font-extrabold uppercase text-slate-700">
-                  Total Pengguna
-                </p>
-                <p className="text-2xl font-extrabold text-ink">
-                  {overview.counts.users}
-                </p>
-                <p className="text-xs font-semibold text-slate-600">
-                  {overview.counts.admins} admin · {overview.counts.suspendedUsers}{' '}
-                  nonaktif
-                </p>
+              <div className="brutal-card p-5 bg-sky/15 flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <p className="text-xs font-extrabold uppercase text-slate-700">
+                    Total Pengguna
+                  </p>
+                  <p className="text-2xl font-extrabold text-ink">
+                    {overview.counts.users}
+                  </p>
+                  <p className="text-xs font-semibold text-slate-600">
+                    {overview.counts.admins} admin · {overview.counts.suspendedUsers}{' '}
+                    nonaktif
+                  </p>
+                </div>
+                <div className="w-11 h-11 rounded-xl bg-sky border-2 border-ink flex items-center justify-center shadow-brutal-sm shrink-0">
+                  <Users className="w-7 h-7" aria-hidden="true" />
+                </div>
               </div>
 
-              <div className="brutal-card p-5 bg-butter/30 space-y-1">
-                <p className="text-xs font-extrabold uppercase text-slate-700">
-                  Grup &amp; Event
-                </p>
-                <p className="text-2xl font-extrabold text-ink">
-                  {overview.counts.groups} Grup · {overview.counts.events} Event
-                </p>
-                <p className="text-xs font-semibold text-slate-600">
-                  {overview.counts.openEvents} aktif · {overview.counts.settledEvents}{' '}
-                  lunas
-                </p>
+              <div className="brutal-card p-5 bg-butter/30 flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <p className="text-xs font-extrabold uppercase text-slate-700">
+                    Grup &amp; Event
+                  </p>
+                  <p className="text-2xl font-extrabold text-ink">
+                    {overview.counts.groups} Grup · {overview.counts.events} Event
+                  </p>
+                  <p className="text-xs font-semibold text-slate-600">
+                    {overview.counts.openEvents} aktif · {overview.counts.settledEvents}{' '}
+                    lunas
+                  </p>
+                </div>
+                <div className="w-11 h-11 rounded-xl bg-butter border-2 border-ink flex items-center justify-center shadow-brutal-sm shrink-0">
+                  <Calendar className="w-7 h-7" aria-hidden="true" />
+                </div>
               </div>
 
-              <div className="brutal-card p-5 bg-white space-y-1">
-                <p className="text-xs font-extrabold uppercase text-slate-700">
-                  Volume Pengeluaran
-                </p>
-                <p className="text-2xl font-extrabold text-ink rupiah">
-                  {formatRupiah(overview.counts.totalExpenseVolume)}
-                </p>
-                <p className="text-xs font-semibold text-slate-600">
-                  Dari {overview.counts.expenses} catatan patungan
-                </p>
+              <div className="brutal-card p-5 bg-white flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <p className="text-xs font-extrabold uppercase text-slate-700">
+                    Volume Pengeluaran
+                  </p>
+                  <p className="text-2xl font-extrabold text-ink rupiah">
+                    {formatRupiah(overview.counts.totalExpenseVolume)}
+                  </p>
+                  <p className="text-xs font-semibold text-slate-600">
+                    Dari {overview.counts.expenses} catatan patungan
+                  </p>
+                </div>
+                <div className="w-11 h-11 rounded-xl bg-coral border-2 border-ink flex items-center justify-center shadow-brutal-sm shrink-0">
+                  <Wallet className="w-7 h-7" aria-hidden="true" />
+                </div>
               </div>
 
-              <div className="brutal-card p-5 bg-emerald-50 space-y-1">
-                <p className="text-xs font-extrabold uppercase text-slate-700">
-                  Pelunasan Terkonfirmasi
-                </p>
-                <p className="text-2xl font-extrabold text-ink rupiah">
-                  {formatRupiah(overview.counts.totalConfirmedVolume)}
-                </p>
-                <p className="text-xs font-semibold text-slate-600">
-                  {overview.counts.confirmedSettlements} lunas ·{' '}
-                  {overview.counts.pendingSettlements} pending
-                </p>
+              <div className="brutal-card p-5 bg-emerald-50 flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <p className="text-xs font-extrabold uppercase text-slate-700">
+                    Pelunasan Terkonfirmasi
+                  </p>
+                  <p className="text-2xl font-extrabold text-ink rupiah">
+                    {formatRupiah(overview.counts.totalConfirmedVolume)}
+                  </p>
+                  <p className="text-xs font-semibold text-slate-600">
+                    {overview.counts.confirmedSettlements} lunas ·{' '}
+                    {overview.counts.pendingSettlements} pending
+                  </p>
+                </div>
+                <div className="w-11 h-11 rounded-xl bg-mint border-2 border-ink flex items-center justify-center shadow-brutal-sm shrink-0">
+                  <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
+                </div>
               </div>
             </section>
 
             {/* System Health Strip */}
             <section className="brutal-card p-4 bg-white flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-2 text-sm font-extrabold text-ink">
-                <Activity className="w-4 h-4" aria-hidden="true" />
+                <Activity className="w-6 h-6" aria-hidden="true" />
                 Kesehatan Layanan
               </div>
               <div className="flex flex-wrap gap-2">
                 <span className="brutal-badge bg-mint text-ink">
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                   PostgreSQL OK
                 </span>
                 <span

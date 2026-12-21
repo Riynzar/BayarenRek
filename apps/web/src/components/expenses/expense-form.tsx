@@ -643,14 +643,14 @@ export function ExpenseForm({
               title="Buka Kamera"
               className="md:hidden brutal-btn bg-butter px-2.5 py-2 text-xs text-ink cursor-pointer shrink-0"
             >
-              <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <Camera className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>Kamera</span>
             </label>
             <label
               htmlFor="exp-receipt"
               className="brutal-input py-2 text-xs flex items-center gap-2 cursor-pointer truncate flex-1"
             >
-              <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <ImagePlus className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span className="truncate">
                 {isPreparingReceipt
                   ? 'Memproses foto...'

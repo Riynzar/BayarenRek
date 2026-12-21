@@ -102,7 +102,7 @@ export default function DashboardPage() {
               href="/debts"
               className="brutal-btn bg-lime px-4 py-2.5 text-sm text-ink"
             >
-              <Wallet className="w-4 h-4" aria-hidden="true" />
+              <Wallet className="w-5 h-5" aria-hidden="true" />
               Utang Saya
             </Link>
           </div>
@@ -114,8 +114,8 @@ export default function DashboardPage() {
             className="brutal-card p-4 bg-butter/60 hover:-translate-y-0.5 transition-transform flex flex-wrap items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white border-2 border-ink flex items-center justify-center shadow-brutal-sm shrink-0">
-                <MailOpen className="w-5 h-5 text-ink" aria-hidden="true" />
+              <div className="w-12 h-12 rounded-xl bg-white border-2 border-ink flex items-center justify-center shadow-brutal-sm shrink-0">
+                <MailOpen className="w-8 h-8 text-ink" aria-hidden="true" />
               </div>
               <div>
                 <p className="font-extrabold text-sm text-ink">
@@ -147,8 +147,8 @@ export default function DashboardPage() {
                 {formatRupiah(debtsQuery.data?.summary.totalIOwe ?? 0)}
               </p>
             </div>
-            <div className="w-11 h-11 rounded-xl bg-coral border-2 border-ink flex items-center justify-center shadow-brutal-sm">
-              <Wallet className="w-5 h-5 text-ink" aria-hidden="true" />
+            <div className="w-12 h-12 rounded-xl bg-coral border-2 border-ink flex items-center justify-center shadow-brutal-sm shrink-0">
+              <Wallet className="w-8 h-8 text-ink" aria-hidden="true" />
             </div>
           </Link>
 
@@ -169,8 +169,8 @@ export default function DashboardPage() {
                 </p>
               ) : null}
             </div>
-            <div className="w-11 h-11 rounded-xl bg-mint border-2 border-ink flex items-center justify-center shadow-brutal-sm">
-              <Users className="w-5 h-5 text-ink" aria-hidden="true" />
+            <div className="w-12 h-12 rounded-xl bg-mint border-2 border-ink flex items-center justify-center shadow-brutal-sm shrink-0">
+              <Users className="w-8 h-8 text-ink" aria-hidden="true" />
             </div>
           </Link>
 
@@ -189,8 +189,8 @@ export default function DashboardPage() {
                 Kelola teman &amp; grup
               </p>
             </div>
-            <div className="w-11 h-11 rounded-xl bg-sky border-2 border-ink flex items-center justify-center shadow-brutal-sm">
-              <UserPlus className="w-5 h-5 text-ink" aria-hidden="true" />
+            <div className="w-12 h-12 rounded-xl bg-sky border-2 border-ink flex items-center justify-center shadow-brutal-sm shrink-0">
+              <UserPlus className="w-8 h-8 text-ink" aria-hidden="true" />
             </div>
           </Link>
         </section>
