@@ -1,9 +1,0 @@
-# BayarenRek! Project Rules
-
-- Project display name: **BayarenRek!** (exact casing, never all caps). Tagline: "Tak Talangi Sek, Tapi Bayaren Rek!".
-- Never use `!` in package names, folder names, file names, URLs, database names, or docker service/container names — use `bayarenrek`.
-- Follow `.agent/rules/frontend-design.md` for all UI work in `apps/web`.
-- All money values are integer Rupiah (`Int`). Never use floating-point math for final Rupiah splits without integer remainder handling (`sum(shares) === totalAmount`).
-- Keep code readable with one responsibility per file and short "why" comments on non-obvious logic (money math, guards, transactions, cron).
-- Never store JWTs in `localStorage`; use `httpOnly` cookies with `credentials: 'include'`.
-- Do not add production deployment files (`docker-compose.prod.yml`, `Caddyfile`, prod Dockerfiles) until explicitly requested.

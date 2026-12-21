@@ -41,6 +41,8 @@ Thumbs.db
 npm-debug.log*
 pnpm-debug.log*
 
-# Local-only notes (kept locally, excluded from Git)
+# Local-only notes & AI assistant rules (kept locally, excluded from Git)
 /ARCHITECTURE.md
 /DEMO.md
+/.agent/
+/.cursorrules
