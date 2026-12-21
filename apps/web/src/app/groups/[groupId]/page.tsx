@@ -12,10 +12,11 @@ import {
   Trash2,
   UserMinus,
   UserPlus,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -89,6 +90,49 @@ const createEventSchema = z.object({
 
 type CreateEventForm = z.infer<typeof createEventSchema>;
 
+function smoothScrollToElement(el: HTMLElement, topOffset = 96) {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  const prefersReduced = window.matchMedia?.(
+    '(prefers-reduced-motion: reduce)',
+  ).matches;
+
+  const targetY = Math.max(
+    0,
+    el.getBoundingClientRect().top + window.scrollY - topOffset,
+  );
+
+  if (prefersReduced) {
+    window.scrollTo({ top: targetY, behavior: 'auto' });
+    return;
+  }
+
+  const startY = window.scrollY;
+  const distance = targetY - startY;
+  if (Math.abs(distance) < 2) {
+    return;
+  }
+
+  const duration = Math.min(620, Math.max(360, Math.abs(distance) * 0.7));
+  const startTime = performance.now();
+
+  const step = (now: number) => {
+    const elapsed = now - startTime;
+    const t = Math.min(1, elapsed / duration);
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    window.scrollTo({
+      top: startY + distance * eased,
+      behavior: 'instant' as ScrollBehavior,
+    });
+    if (t < 1) {
+      window.requestAnimationFrame(step);
+    }
+  };
+
+  window.requestAnimationFrame(step);
+}
+
 export default function GroupDetailPage() {
   const params = useParams<{ groupId: string }>();
   const groupId = params.groupId;
@@ -105,11 +149,47 @@ export default function GroupDetailPage() {
 
   // Toggles & inline forms
   const [showCreateEvent, setShowCreateEvent] = useState(false);
+  const [highlightCreateForm, setHighlightCreateForm] = useState(false);
   const [showEditGroup, setShowEditGroup] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [memberIdentifier, setMemberIdentifier] = useState('');
   const [selectedFriendId, setSelectedFriendId] = useState('');
+
+  const createEventAnchorRef = useRef<HTMLDivElement>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const openAndScrollToCreateEvent = () => {
+    setShowCreateEvent(true);
+    setHighlightCreateForm(true);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightCreateForm(false);
+    }, 950);
+
+    // Wait for form mount if closed, then smoothly glide up and focus title input.
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        if (createEventAnchorRef.current) {
+          smoothScrollToElement(createEventAnchorRef.current, 92);
+        }
+        const titleInput = document.getElementById('event-title');
+        if (titleInput instanceof HTMLInputElement) {
+          titleInput.focus({ preventScroll: true });
+        }
+      });
+    });
+  };
 
   const groupQuery = useQuery({
     queryKey: ['group', groupId],
@@ -401,17 +481,40 @@ export default function GroupDetailPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Events Column */}
               <section className="lg:col-span-2 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div
+                  ref={createEventAnchorRef}
+                  className="flex flex-wrap items-center justify-between gap-3 scroll-mt-24"
+                >
                   <h2 className="text-xl font-extrabold text-ink">
                     Daftar Event
                   </h2>
                   <button
                     type="button"
-                    onClick={() => setShowCreateEvent((v) => !v)}
-                    className="brutal-btn bg-butter px-4 py-2 text-sm text-ink"
+                    aria-expanded={showCreateEvent}
+                    onClick={() => {
+                      if (showCreateEvent) {
+                        setShowCreateEvent(false);
+                      } else {
+                        openAndScrollToCreateEvent();
+                      }
+                    }}
+                    className={`brutal-btn px-4 py-2 text-sm transition-colors ${
+                      showCreateEvent
+                        ? 'bg-red-600 text-white hover:bg-red-700'
+                        : 'bg-butter text-ink'
+                    }`}
                   >
-                    <Plus className="w-4 h-4" aria-hidden="true" />
-                    Tambah Event
+                    {showCreateEvent ? (
+                      <>
+                        <X className="w-4 h-4" aria-hidden="true" />
+                        Batalkan
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                        Tambah Event
+                      </>
+                    )}
                   </button>
                 </div>
 
@@ -420,7 +523,9 @@ export default function GroupDetailPage() {
                     onSubmit={handleSubmit((values) =>
                       createEventMutation.mutate(values),
                     )}
-                    className="brutal-card p-5 bg-white space-y-4"
+                    className={`brutal-card p-5 bg-white space-y-4 transition-all duration-300 ${
+                      highlightCreateForm ? 'ring-4 ring-butter' : ''
+                    }`}
                     noValidate
                   >
                     <h3 className="font-extrabold text-base text-ink">
@@ -573,7 +678,7 @@ export default function GroupDetailPage() {
                     action={
                       <button
                         type="button"
-                        onClick={() => setShowCreateEvent(true)}
+                        onClick={openAndScrollToCreateEvent}
                         className="brutal-btn bg-butter px-4 py-2 text-sm text-ink"
                       >
                         <Plus className="w-4 h-4" aria-hidden="true" />

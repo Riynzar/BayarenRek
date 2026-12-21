@@ -6,6 +6,7 @@
   html {
     background-color: #FAF9F6;
     color: #1E293B;
+    scroll-behavior: smooth;
   }
 
   body {
@@ -53,6 +54,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .brutal-btn,
   * {
     animation-duration: 0.001ms !important;
