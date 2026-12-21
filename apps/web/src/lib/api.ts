@@ -87,7 +87,7 @@ export async function apiFetch<T>(
   } catch {
     throw new ApiError(
       0,
-      'Tidak bisa terhubung ke server API. Pastikan server backend menyala dan buka aplikasi dari http://localhost:3000.',
+      'Tidak bisa terhubung ke server API. Coba periksa koneksi atau muat ulang halaman.',
       'Network Error',
     );
   }

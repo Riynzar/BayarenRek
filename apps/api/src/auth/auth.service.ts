@@ -65,6 +65,12 @@ export class AuthService {
     return options;
   }
 
+  private getRefreshCookiePath(): string {
+    return (
+      this.configService.get<string>('COOKIE_REFRESH_PATH') || '/auth'
+    ).trim();
+  }
+
   setAuthCookies(
     res: Response,
     accessToken: string,
@@ -78,10 +84,10 @@ export class AuthService {
       maxAge: ACCESS_TOKEN_TTL_SECONDS * 1000,
     });
 
-    // Restrict refresh cookie strictly to /auth endpoints so it is never sent on normal API traffic.
+    // Restrict refresh cookie strictly to auth endpoints (e.g. /auth or /api/auth behind proxy).
     res.cookie('refresh_token', refreshToken, {
       ...base,
-      path: '/auth',
+      path: this.getRefreshCookiePath(),
       maxAge: REFRESH_TOKEN_TTL_SECONDS * 1000,
     });
   }
@@ -89,7 +95,10 @@ export class AuthService {
   clearAuthCookies(res: Response): void {
     const base = this.buildBaseCookieOptions();
     res.clearCookie('access_token', { ...base, path: '/' });
-    res.clearCookie('refresh_token', { ...base, path: '/auth' });
+    res.clearCookie('refresh_token', {
+      ...base,
+      path: this.getRefreshCookiePath(),
+    });
   }
 
   toSafeUser(user: {
