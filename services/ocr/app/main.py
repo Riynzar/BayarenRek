@@ -9,6 +9,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from PIL import Image, UnidentifiedImageError
 
 from app.parser import normalize_cord_output
+from app.preprocess import preprocess_receipt_image
 
 OCR_MOCK = os.getenv("OCR_MOCK", "true").lower() == "true"
 MODEL_NAME = os.getenv(
@@ -36,15 +37,11 @@ def _load_donut_model() -> None:
     _model.eval()
 
 
-def _run_donut_inference(image: Image.Image) -> Dict[str, Any]:
+def _infer_single_orientation(image: Image.Image) -> Dict[str, Any]:
     import torch
 
     if _processor is None or _model is None:
         raise RuntimeError("Model OCR belum dimuat.")
-
-    # Resize large photos to max 1280px before inference to bound CPU & RAM usage.
-    image = image.convert("RGB")
-    image.thumbnail((MAX_IMAGE_DIM, MAX_IMAGE_DIM))
 
     task_prompt = "<s_cord-v2>"
     decoder_input_ids = _processor.tokenizer(
@@ -71,6 +68,37 @@ def _run_donut_inference(image: Image.Image) -> Dict[str, Any]:
     sequence = re.sub(r"<.*?>", "", sequence, count=1).strip()
     parsed = _processor.token2json(sequence)
     return normalize_cord_output(parsed)
+
+
+def _score_ocr_result(res: Dict[str, Any]) -> int:
+    items = res.get("items", [])
+    priced = sum(1 for it in items if it.get("price", 0) > 0)
+    total_bonus = 2 if res.get("totalAmount", 0) > 0 else 0
+    return priced * 3 + len(items) + total_bonus
+
+
+def _run_donut_inference(image: Image.Image) -> Dict[str, Any]:
+    processed, _applied_deg = preprocess_receipt_image(image, max_dim=MAX_IMAGE_DIM)
+    best = _infer_single_orientation(processed)
+    best_score = _score_ocr_result(best)
+
+    # If the first pass yields no priced items (e.g. EXIF-stripped sideways or upside-down photo),
+    # retry cardinal rotations automatically and keep the richest valid parse.
+    if best_score < 3:
+        w, h = processed.size
+        candidate_angles = [-90, 90, 180] if w > h * 1.1 else [180, -90, 90]
+        # Cap retries to 2 extra orientations so worst-case latency stays comfortably under 90s.
+        for angle in candidate_angles[:2]:
+            rotated = processed.rotate(angle, expand=True)
+            candidate = _infer_single_orientation(rotated)
+            score = _score_ocr_result(candidate)
+            if score > best_score:
+                best = candidate
+                best_score = score
+            if best_score >= 5:
+                break
+
+    return best
 
 
 @asynccontextmanager

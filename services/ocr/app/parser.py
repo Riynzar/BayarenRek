@@ -44,6 +44,54 @@ def parse_quantity(raw: Any) -> int:
     return max(1, int(match.group(0)))
 
 
+def _extract_menu_entry(entry: Dict[str, Any]) -> List[Dict[str, Any]]:
+    extracted: List[Dict[str, Any]] = []
+    name = str(entry.get("nm", "")).strip()
+    raw_cnt = entry.get("cnt", None)
+
+    # Sometimes Donut includes leading "2x " in nm while omitting cnt.
+    inferred_qty = 1
+    if raw_cnt is None and name:
+        prefix_match = re.match(r"^(\d+)\s*[xX*]\s+(.+)$", name)
+        if prefix_match:
+            inferred_qty = max(1, int(prefix_match.group(1)))
+            name = prefix_match.group(2).strip()
+
+    quantity = parse_quantity(raw_cnt) if raw_cnt is not None else inferred_qty
+
+    raw_price = entry.get("price", None)
+    raw_unit = entry.get("unitprice", None)
+    line_price = parse_rupiah_int(raw_price) if raw_price is not None else 0
+    explicit_unit = parse_rupiah_int(raw_unit) if raw_unit is not None else 0
+
+    if explicit_unit > 0 and line_price == 0:
+        unit_price = explicit_unit
+    elif quantity > 1 and line_price >= quantity:
+        unit_price = line_price // quantity
+    else:
+        unit_price = line_price
+
+    if name:
+        extracted.append(
+            {
+                "name": name,
+                "quantity": quantity,
+                "price": max(0, unit_price),
+            }
+        )
+
+    # CORD-v2 occasionally nests sub-items under "sub" (dict or list of dicts).
+    sub = entry.get("sub")
+    if isinstance(sub, dict):
+        extracted.extend(_extract_menu_entry(sub))
+    elif isinstance(sub, list):
+        for child in sub:
+            if isinstance(child, dict):
+                extracted.extend(_extract_menu_entry(child))
+
+    return extracted
+
+
 def normalize_cord_output(cord_data: Any) -> Dict[str, Any]:
     """
     Normalizes Donut CORD-v2 token2json output into BayarenRek!'s contract:
@@ -65,24 +113,12 @@ def normalize_cord_output(cord_data: Any) -> Dict[str, Any]:
     for entry in menu_entries:
         if not isinstance(entry, dict):
             continue
-        name = str(entry.get("nm", "")).strip()
-        if not name:
-            continue
-        quantity = parse_quantity(entry.get("cnt", 1))
-        raw_line_or_unit_price = parse_rupiah_int(entry.get("price", 0))
-        # CORD often records total line price; derive unit price cleanly if divisible.
-        unit_price = (
-            raw_line_or_unit_price // quantity
-            if quantity > 1 and raw_line_or_unit_price >= quantity
-            else raw_line_or_unit_price
-        )
-        items.append(
-            {
-                "name": name,
-                "quantity": quantity,
-                "price": max(0, unit_price),
-            }
-        )
+        items.extend(_extract_menu_entry(entry))
+
+    # Drop zero-price header/noise lines when priced items exist.
+    priced_items = [it for it in items if it["price"] > 0]
+    if priced_items:
+        items = priced_items
 
     total_block = cord_data.get("total", {})
     raw_total = (
