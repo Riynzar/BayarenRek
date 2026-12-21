@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, MailOpen, Plus, UserPlus, Users, Wallet } from 'lucide-react';
+import { ArrowRight, MailOpen, Plus, UserPlus, Users, Wallet } from '@/components/icons/pixel-icons';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/app-shell';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';

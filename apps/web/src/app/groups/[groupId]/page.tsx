@@ -14,7 +14,7 @@ import {
   Trash2,
   UserMinus,
   X,
-} from 'lucide-react';
+} from '@/components/icons/pixel-icons';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RefreshCw } from '@/components/icons/pixel-icons';
 import { ReactNode } from 'react';
 import { OyenMascot, OyenMood } from '@/components/mascot/oyen-mascot';
 import { PaginationMeta } from '@/lib/api';

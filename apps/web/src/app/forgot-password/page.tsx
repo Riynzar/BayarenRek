@@ -10,7 +10,7 @@ import {
   KeyRound,
   Mail,
   RefreshCw,
-} from 'lucide-react';
+} from '@/components/icons/pixel-icons';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FormEvent, Suspense, useEffect, useState } from 'react';

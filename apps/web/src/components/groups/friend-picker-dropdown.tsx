@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronDown, Search, UserPlus, Users, X } from 'lucide-react';
+import { Check, ChevronDown, Search, UserPlus, Users, X } from '@/components/icons/pixel-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getProtectedFileUrl } from '@/lib/api';
 import { getInitials } from '@/lib/format';

@@ -10,7 +10,7 @@ import {
   Send,
   Wallet,
   X,
-} from 'lucide-react';
+} from '@/components/icons/pixel-icons';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';

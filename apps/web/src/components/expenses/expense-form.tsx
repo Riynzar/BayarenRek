@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation } from '@tanstack/react-query';
-import { Camera, ImagePlus, Plus, Trash2, X } from 'lucide-react';
+import { Camera, ImagePlus, Plus, Trash2, X } from '@/components/icons/pixel-icons';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ApiError, apiFetch } from '@/lib/api';

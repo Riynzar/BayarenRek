@@ -10,7 +10,7 @@ import {
   UserPlus,
   Users,
   Wallet,
-} from 'lucide-react';
+} from '@/components/icons/pixel-icons';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect } from 'react';

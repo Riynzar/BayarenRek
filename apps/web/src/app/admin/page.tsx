@@ -17,7 +17,7 @@ import {
   Users,
   UserX,
   Wallet,
-} from 'lucide-react';
+} from '@/components/icons/pixel-icons';
 import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';

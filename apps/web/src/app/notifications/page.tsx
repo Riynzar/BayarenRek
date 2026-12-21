@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Check, CheckCheck } from 'lucide-react';
+import { Bell, Check, CheckCheck } from '@/components/icons/pixel-icons';
 import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';

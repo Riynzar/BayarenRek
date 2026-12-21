@@ -1,7 +1,7 @@
 'use client';
 
 import { motion, useReducedMotion } from 'framer-motion';
-import { Receipt, Sparkles, Users, Wallet } from 'lucide-react';
+import { Receipt, Sparkles, Users, Wallet } from '@/components/icons/pixel-icons';
 import Link from 'next/link';
 import { useState } from 'react';
 import {

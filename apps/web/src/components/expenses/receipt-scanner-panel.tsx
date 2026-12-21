@@ -10,7 +10,7 @@ import {
   Sparkles,
   Upload,
   X,
-} from 'lucide-react';
+} from '@/components/icons/pixel-icons';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';

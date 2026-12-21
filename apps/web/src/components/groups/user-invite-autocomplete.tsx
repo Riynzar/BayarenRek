@@ -9,7 +9,7 @@ import {
   Send,
   UserPlus,
   X,
-} from 'lucide-react';
+} from '@/components/icons/pixel-icons';
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch, getProtectedFileUrl, PaginatedResponse } from '@/lib/api';
 import { getInitials } from '@/lib/format';

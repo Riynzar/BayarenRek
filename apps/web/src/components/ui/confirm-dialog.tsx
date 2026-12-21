@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, X } from '@/components/icons/pixel-icons';
 import { useEffect, useId, useRef } from 'react';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
 

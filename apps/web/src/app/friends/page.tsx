@@ -9,7 +9,7 @@ import {
   UserPlus,
   Users,
   X,
-} from 'lucide-react';
+} from '@/components/icons/pixel-icons';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { toast } from 'sonner';
