@@ -14,7 +14,7 @@ async function bootstrap() {
   if (swaggerEnabled) {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('BayarenRek! API')
-      .setDescription('Tak Talangi Sek, Tapi Bayaren Rek! — Split Bill & Group Expense Manager API')
+      .setDescription('Tak Talangi Sek, Tapi Bayaren Rek! | Split Bill & Group Expense Manager API')
       .setVersion('1.0')
       .addCookieAuth('access_token')
       .build();

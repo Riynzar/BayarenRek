@@ -11,7 +11,7 @@ const plusJakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: 'BayarenRek! — Tak Talangi Sek, Tapi Bayaren Rek!',
+  title: 'BayarenRek! | Tak Talangi Sek, Tapi Bayaren Rek!',
   description:
     'Split bill dan catat patungan bareng teman tanpa ribet. Tak Talangi Sek, Tapi Bayaren Rek!',
 };

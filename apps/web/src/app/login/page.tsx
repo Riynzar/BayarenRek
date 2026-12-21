@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Eye, EyeOff, LogIn } from 'lucide-react';
+import { Eye, EyeOff, LogIn } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
@@ -42,7 +42,6 @@ function LoginPageContent() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -67,11 +66,6 @@ function LoginPageContent() {
       toast.error(err instanceof ApiError ? err.message : 'Gagal masuk ke akun.');
     },
   });
-
-  const fillDemo = (identifier: string) => {
-    setValue('identifier', identifier, { shouldValidate: true });
-    setValue('password', 'Password123!', { shouldValidate: true });
-  };
 
   const hasError = Boolean(errors.identifier || errors.password || loginMutation.isError);
   let oyenMood: OyenMood = 'curious';
@@ -133,7 +127,7 @@ function LoginPageContent() {
 
           {hasCustomNext ? (
             <div className="rounded-xl border-2 border-ink bg-butter/40 px-3.5 py-2.5 text-xs font-bold text-ink">
-              Masuk sek ya rek — setelah login kamu langsung diarahkan ke halaman tujuan dari notifikasi!
+              Masuk sek ya rek, setelah login kamu langsung diarahkan ke halaman tujuan dari notifikasi!
             </div>
           ) : null}
 
@@ -150,7 +144,7 @@ function LoginPageContent() {
                 id="identifier"
                 type="text"
                 autoComplete="username"
-                placeholder="andi@demo.com atau andi"
+                placeholder="nama@email.com atau username"
                 aria-invalid={Boolean(errors.identifier)}
                 aria-describedby={errors.identifier ? 'login-identifier-error' : undefined}
                 className="brutal-input"
@@ -239,34 +233,10 @@ function LoginPageContent() {
             >
               <LogIn className="w-4 h-4" aria-hidden="true" />
               {loginMutation.isPending ? 'Lagi masuk sek...' : 'Masuk Sekarang'}
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </form>
 
-          <div className="pt-3 border-t-2 border-dashed border-slate-200 space-y-2">
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-              Akun Demo Cepat (Password123!)
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { label: 'admin (Admin)', value: 'admin' },
-                { label: 'andi', value: 'andi@demo.com' },
-                { label: 'abdul', value: 'abdul@demo.com' },
-                { label: 'budi', value: 'budi@demo.com' },
-              ].map((demo) => (
-                <button
-                  key={demo.value}
-                  type="button"
-                  onClick={() => fillDemo(demo.value)}
-                  className="px-2.5 py-1 text-xs font-bold border-[1.5px] border-ink rounded-lg bg-slate-50 hover:bg-lime transition-colors"
-                >
-                  {demo.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <p className="text-sm text-center text-slate-600">
+          <p className="text-sm text-center text-slate-600 pt-2 border-t-2 border-dashed border-slate-200">
             Belum punya akun?{' '}
             <Link
               href={

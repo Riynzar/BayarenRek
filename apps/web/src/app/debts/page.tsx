@@ -679,7 +679,7 @@ export default function DebtsPage() {
                   <div className="flex items-center gap-2">
                     <ArrowLeftRight className="w-5 h-5 text-ink" aria-hidden="true" />
                     <h2 className="text-lg font-extrabold text-ink">
-                      Bayar dengan Sisa Utang (Offset) — {offsetPerson.user.name}
+                      Bayar dengan Sisa Utang (Offset) dengan {offsetPerson.user.name}
                     </h2>
                   </div>
                   <button

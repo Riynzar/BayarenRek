@@ -264,7 +264,7 @@ export class ExpensesService {
             userId: s.userId,
             type: NotificationType.EXPENSE,
             title: 'Pengeluaran Baru Dicatat',
-            message: `${expense.paidBy.name} nalangi "${expense.title}" — jatahmu Rp${s.amountOwed.toLocaleString('id-ID')}.`,
+            message: `${expense.paidBy.name} nalangi "${expense.title}", jatahmu Rp${s.amountOwed.toLocaleString('id-ID')}.`,
             linkUrl: `/events/${eventId}`,
             sendEmail: true,
           }),

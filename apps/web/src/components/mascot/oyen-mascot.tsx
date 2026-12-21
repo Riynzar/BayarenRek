@@ -35,7 +35,7 @@ interface OyenMascotProps {
 }
 
 /**
- * Oyen — BayarenRek!'s goofy pixel-art orange tabby mascot.
+ * Oyen: BayarenRek!'s goofy pixel-art orange tabby mascot.
  * Built on a crisp 28x28 pixel grid (`shapeRendering="crispEdges"`) with
  * `#1E293B` Soft Neubrutalism outlines, oversized expressive eyes that track
  * the pointer in discrete pixel steps, wagging tail, and interactive petting.

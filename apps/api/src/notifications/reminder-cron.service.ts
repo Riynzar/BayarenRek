@@ -179,7 +179,7 @@ export class ReminderCronService {
           message: playfulMessage,
           linkUrl: `/events/${ev.id}`,
           sendEmail: true,
-          emailSubject: `BayarenRek! — Pengingat utang ${formattedAmount} ke ${creditor.name}`,
+          emailSubject: `BayarenRek!: Pengingat utang ${formattedAmount} ke ${creditor.name}`,
         });
 
         remindersSent++;

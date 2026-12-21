@@ -97,7 +97,7 @@ export class NotificationsService {
       if (user.pushSubscription) {
         jobs.push(
           this.webPushService.sendToUser(user.id, user.pushSubscription, {
-            title: `BayarenRek! — ${params.title}`,
+            title: `BayarenRek!: ${params.title}`,
             body: params.message,
             url: params.linkUrl,
           }),
@@ -117,7 +117,7 @@ export class NotificationsService {
         jobs.push(
           this.mailService.sendMail({
             to: user.email,
-            subject: params.emailSubject ?? `BayarenRek! — ${params.title}`,
+            subject: params.emailSubject ?? `BayarenRek!: ${params.title}`,
             text: [
               `Halo ${user.name || 'Rek'}!`,
               '',
@@ -126,7 +126,7 @@ export class NotificationsService {
               `${ctaLabel}: ${actionUrl}`,
               '(Kalau belum login, kamu akan diarahkan masuk dulu lalu otomatis langsung ke halaman ini.)',
               '',
-              'BayarenRek! — Tak Talangi Sek, Tapi Bayaren Rek!',
+              'BayarenRek! | Tak Talangi Sek, Tapi Bayaren Rek!',
             ].join('\n'),
             html: `
               <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; background: #FAF9F6; color: #1E293B;">

@@ -129,7 +129,7 @@ export function ReceiptScannerPanel({
         );
       } else {
         toast.success(
-          `Struk kebaca, rek! Ditemukan ${res.items.length} item — silakan cek & sesuaikan dulu sebelum simpan.`,
+          `Struk kebaca, rek! Ditemukan ${res.items.length} item, silakan cek & sesuaikan dulu sebelum simpan.`,
         );
       }
       onScanned(res);

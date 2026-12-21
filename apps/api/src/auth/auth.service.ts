@@ -299,7 +299,7 @@ export class AuthService {
         `Kode ini berlaku selama ${expiryMinutes} menit. Jangan bagikan kode ini ke siapa pun.`,
         'Jika kamu tidak merasa mendaftar di BayarenRek!, abaikan saja email ini.',
         '',
-        'BayarenRek! — Tak Talangi Sek, Tapi Bayaren Rek!',
+        'BayarenRek! | Tak Talangi Sek, Tapi Bayaren Rek!',
       ].join('\n'),
       html: `
         <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; background: #FFFDF7; color: #18181B;">
@@ -536,9 +536,9 @@ export class AuthService {
         `Kode reset password BayarenRek! kamu adalah: ${code}`,
         '',
         `Kode ini berlaku selama ${expiryMinutes} menit. Jangan bagikan kode ini ke siapa pun.`,
-        'Jika kamu tidak meminta reset password, abaikan email ini — akunmu tetap aman.',
+        'Jika kamu tidak meminta reset password, abaikan email ini karena akunmu tetap aman.',
         '',
-        'BayarenRek! — Tak Talangi Sek, Tapi Bayaren Rek!',
+        'BayarenRek! | Tak Talangi Sek, Tapi Bayaren Rek!',
       ].join('\n'),
       html: `
         <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; background: #FAF9F6; color: #1E293B;">
@@ -559,7 +559,7 @@ export class AuthService {
               Kode berlaku selama <strong>${expiryMinutes} menit</strong>. Jangan bagikan kode ini ke siapa pun.
             </p>
             <p style="margin: 0; font-size: 12px; color: #64748B;">
-              Jika kamu tidak merasa meminta reset password, abaikan saja email ini — password lamamu tidak berubah.
+              Jika kamu tidak merasa meminta reset password, abaikan saja email ini karena password lamamu tidak berubah.
             </p>
           </div>
           <p style="text-align: center; font-size: 12px; color: #64748B; margin-top: 14px;">
