@@ -4,6 +4,8 @@
 
 **BayarenRek!** adalah aplikasi web *Split Bill & Group Expense Manager* full-stack untuk mencatat patungan nongkrong, anak kos, maupun liburan bareng teman secara transparan. Aplikasi ini mendukung pembagian tagihan rata (`EQUAL`) dan per item (`ITEMIZED`) lengkap dengan pajak, servis, dan diskon yang akurat per rupiah, scan struk otomatis berbasis AI OCR, penyederhanaan utang otomatis, potong utang silang lintas event (**Offset**), notifikasi 3 kanal (in-app, email, Web Push), serta panel **Admin Website**.
 
+- **Video Demo & Presentasi:** [Tonton di YouTube](https://youtu.be/i_m9yhCjPbA) (`https://youtu.be/i_m9yhCjPbA`)
+
 ---
 
 ## Ide Proyek & Masalah yang Diselesaikan
