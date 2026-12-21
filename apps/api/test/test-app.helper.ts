@@ -93,6 +93,7 @@ export async function truncateDatabase(prisma: PrismaService): Promise<void> {
   await prisma.groupMember.deleteMany();
   await prisma.group.deleteMany();
   await prisma.friendship.deleteMany();
+  await prisma.passwordResetCode.deleteMany();
   await prisma.emailVerificationCode.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.user.deleteMany();

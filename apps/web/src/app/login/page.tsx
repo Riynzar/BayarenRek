@@ -19,7 +19,11 @@ import { ApiError, apiFetch, SafeUser } from '@/lib/api';
 import { sanitizeNextPath } from '@/lib/redirect';
 
 const loginSchema = z.object({
-  email: z.string().email('Masukkan format email yang valid.'),
+  identifier: z
+    .string()
+    .trim()
+    .min(3, 'Masukkan email atau username (minimal 3 karakter).')
+    .max(120, 'Email atau username terlalu panjang.'),
   password: z.string().min(1, 'Password wajib diisi.'),
 });
 
@@ -29,7 +33,7 @@ function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const [focusedField, setFocusedField] = useState<'none' | 'email' | 'password'>('none');
+  const [focusedField, setFocusedField] = useState<'none' | 'identifier' | 'password'>('none');
   const [showPassword, setShowPassword] = useState(false);
 
   const nextPath = sanitizeNextPath(searchParams.get('next'));
@@ -42,14 +46,17 @@ function LoginPageContent() {
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { identifier: '', password: '' },
   });
 
   const loginMutation = useMutation({
     mutationFn: (values: LoginFormValues) =>
       apiFetch<{ user: SafeUser }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          identifier: values.identifier,
+          password: values.password,
+        }),
       }),
     onSuccess: (data) => {
       queryClient.setQueryData(AUTH_ME_QUERY_KEY, data.user);
@@ -61,12 +68,12 @@ function LoginPageContent() {
     },
   });
 
-  const fillDemo = (email: string) => {
-    setValue('email', email, { shouldValidate: true });
+  const fillDemo = (identifier: string) => {
+    setValue('identifier', identifier, { shouldValidate: true });
     setValue('password', 'Password123!', { shouldValidate: true });
   };
 
-  const hasError = Boolean(errors.email || errors.password || loginMutation.isError);
+  const hasError = Boolean(errors.identifier || errors.password || loginMutation.isError);
   let oyenMood: OyenMood = 'curious';
   let oyenSpeech = 'Masuk sek rek, Oyen jagain patunganmu!';
 
@@ -81,13 +88,13 @@ function LoginPageContent() {
     oyenSpeech = 'Psst, pastiin gak ada yang ngintip ya rek!';
   } else if (hasError) {
     oyenMood = 'shocked';
-    oyenSpeech = 'Eh, cek lagi email atau passwordmu!';
-  } else if (focusedField === 'email') {
+    oyenSpeech = 'Eh, cek lagi email/username atau passwordmu!';
+  } else if (focusedField === 'identifier') {
     oyenMood = 'curious';
-    oyenSpeech = 'Ketik email akunmu di sini ya~';
+    oyenSpeech = 'Bisa pakai email atau username kok, rek~';
   }
 
-  const emailField = register('email');
+  const identifierField = register('identifier');
   const passwordField = register('password');
 
   return (
@@ -120,7 +127,7 @@ function LoginPageContent() {
           <div className="space-y-1">
             <h1 className="text-2xl font-extrabold text-ink">Masuk Akun</h1>
             <p className="text-sm text-slate-600">
-              Masuk pakai email dan password akun BayarenRek! kamu.
+              Masuk pakai email atau username akun BayarenRek! kamu.
             </p>
           </div>
 
@@ -136,39 +143,51 @@ function LoginPageContent() {
             noValidate
           >
             <div className="space-y-1.5">
-              <label htmlFor="email" className="block text-sm font-bold text-ink">
-                Email
+              <label htmlFor="identifier" className="block text-sm font-bold text-ink">
+                Email atau Username
               </label>
               <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="andi@demo.com"
-                aria-invalid={Boolean(errors.email)}
-                aria-describedby={errors.email ? 'login-email-error' : undefined}
+                id="identifier"
+                type="text"
+                autoComplete="username"
+                placeholder="andi@demo.com atau andi"
+                aria-invalid={Boolean(errors.identifier)}
+                aria-describedby={errors.identifier ? 'login-identifier-error' : undefined}
                 className="brutal-input"
-                {...emailField}
-                onFocus={() => setFocusedField('email')}
+                {...identifierField}
+                onFocus={() => setFocusedField('identifier')}
                 onBlur={(e) => {
-                  emailField.onBlur(e);
+                  identifierField.onBlur(e);
                   setFocusedField('none');
                 }}
               />
-              {errors.email ? (
+              {errors.identifier ? (
                 <p
-                  id="login-email-error"
+                  id="login-identifier-error"
                   className="text-xs font-semibold text-rose-600"
                   role="alert"
                 >
-                  {errors.email.message}
+                  {errors.identifier.message}
                 </p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="password" className="block text-sm font-bold text-ink">
-                Password
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="password" className="block text-sm font-bold text-ink">
+                  Password
+                </label>
+                <Link
+                  href={
+                    hasCustomNext
+                      ? `/forgot-password?next=${encodeURIComponent(nextPath)}`
+                      : '/forgot-password'
+                  }
+                  className="text-xs font-extrabold text-slate-600 hover:text-ink underline decoration-2 decoration-butter underline-offset-4"
+                >
+                  Lupa password?
+                </Link>
+              </div>
               <div className="relative">
                 <input
                   id="password"

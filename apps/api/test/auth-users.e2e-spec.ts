@@ -298,8 +298,112 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
       const logoutRes = await agent.post('/auth/logout');
       expect(logoutRes.status).toBe(200);
 
+      // Login using username (with optional @ prefix and mixed case) works identically
+      const usernameLoginRes = await agent
+        .post('/auth/login')
+        .send({ identifier: '@ANDI', password: 'Password123!' });
+      expect(usernameLoginRes.status).toBe(200);
+      expect(usernameLoginRes.body.user.username).toBe('andi');
+
+      const logoutAgain = await agent.post('/auth/logout');
+      expect(logoutAgain.status).toBe(200);
+
       const meAfterLogout = await agent.get('/auth/me');
       expect(meAfterLogout.status).toBe(401);
+    });
+
+    it('supports forgot-password OTP reset (by username or email) and revokes old sessions', async () => {
+      const server = ctx.app.getHttpServer();
+      const created = await createAuthedUser(ctx.app, {
+        name: 'Andi',
+        username: 'andi_reset',
+        email: 'andi.reset@example.com',
+      });
+
+      // Capture existing refresh cookie to verify it is revoked after password reset
+      const loginBefore = await request(server)
+        .post('/auth/login')
+        .send({ identifier: 'andi_reset', password: 'Password123!' });
+      expect(loginBefore.status).toBe(200);
+      const oldRefreshCookie = (loginBefore.headers['set-cookie'] as unknown as string[])
+        .find((c) => c.startsWith('refresh_token='))!
+        .split(';')[0];
+
+      ctx.mailMock.sendMail.mockClear();
+
+      // Unknown identifier returns generic 200 without sending email (anti-enumeration)
+      const unknownReq = await request(server)
+        .post('/auth/forgot-password/request-otp')
+        .send({ identifier: 'tidak_ada_user' });
+      expect(unknownReq.status).toBe(200);
+      expect(ctx.mailMock.sendMail).not.toHaveBeenCalled();
+
+      // Request reset OTP using username -> sends 6-digit code to registered email
+      const resetReq = await request(server)
+        .post('/auth/forgot-password/request-otp')
+        .send({ identifier: 'andi_reset' });
+      expect(resetReq.status).toBe(200);
+      expect(ctx.mailMock.sendMail).toHaveBeenCalledTimes(1);
+
+      const resetCode = extractLatestOtpFromMailMock(
+        ctx.app,
+        'andi.reset@example.com',
+      );
+      expect(resetCode).toMatch(/^\d{6}$/);
+
+      // Cooldown enforced within 60s (429)
+      const cooldownRes = await request(server)
+        .post('/auth/forgot-password/request-otp')
+        .send({ identifier: 'andi.reset@example.com' });
+      expect(cooldownRes.status).toBe(429);
+
+      // Wrong OTP rejected (400)
+      const wrongCode = resetCode === '000000' ? '999999' : '000000';
+      const badOtpRes = await request(server)
+        .post('/auth/forgot-password/reset')
+        .send({
+          identifier: 'andi_reset',
+          otpCode: wrongCode,
+          newPassword: 'NewPassword99!',
+        });
+      expect(badOtpRes.status).toBe(400);
+
+      // Correct OTP resets password cleanly (200)
+      const okReset = await request(server)
+        .post('/auth/forgot-password/reset')
+        .send({
+          identifier: '@ANDI_RESET',
+          otpCode: resetCode,
+          newPassword: 'NewPassword99!',
+        });
+      expect(okReset.status).toBe(200);
+
+      // Reusing consumed OTP fails (400)
+      const reuseOtp = await request(server)
+        .post('/auth/forgot-password/reset')
+        .send({
+          identifier: 'andi_reset',
+          otpCode: resetCode,
+          newPassword: 'AnotherPass88!',
+        });
+      expect(reuseOtp.status).toBe(400);
+
+      // Old refresh token was revoked during password reset (401)
+      const staleRefresh = await request(server)
+        .post('/auth/refresh')
+        .set('Cookie', oldRefreshCookie);
+      expect(staleRefresh.status).toBe(401);
+
+      // Old password no longer works (401), new password logs in via username (200)
+      const oldPwdLogin = await request(server)
+        .post('/auth/login')
+        .send({ identifier: created.user.username, password: 'Password123!' });
+      expect(oldPwdLogin.status).toBe(401);
+
+      const newPwdLogin = await request(server)
+        .post('/auth/login')
+        .send({ identifier: created.user.username, password: 'NewPassword99!' });
+      expect(newPwdLogin.status).toBe(200);
     });
 
     it('rotates refresh token and revokes entire family on reuse detection', async () => {

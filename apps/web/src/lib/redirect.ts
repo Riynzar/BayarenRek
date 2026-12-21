@@ -14,7 +14,9 @@ export function sanitizeNextPath(raw: string | null | undefined): string {
     trimmed === '/login' ||
     trimmed.startsWith('/login?') ||
     trimmed === '/register' ||
-    trimmed.startsWith('/register?')
+    trimmed.startsWith('/register?') ||
+    trimmed === '/forgot-password' ||
+    trimmed.startsWith('/forgot-password?')
   ) {
     return '/dashboard';
   }

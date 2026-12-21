@@ -97,6 +97,7 @@ export async function apiFetch<T>(
     allowRefresh &&
     !path.startsWith('/auth/login') &&
     !path.startsWith('/auth/register') &&
+    !path.startsWith('/auth/forgot-password') &&
     !path.startsWith('/auth/refresh')
   ) {
     const refreshed = await tryRefreshSession();

@@ -1,14 +1,33 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class LoginDto {
-  @ApiProperty({ example: 'andi@demo.com' })
+  @ApiPropertyOptional({
+    example: 'andi@demo.com atau andi',
+    description: 'Email atau username pengguna (boleh diawali @).',
+  })
+  @IsOptional()
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
-  @IsEmail({}, { message: 'Format email tidak valid.' })
-  email!: string;
+  @IsString()
+  @MinLength(3, { message: 'Masukkan email atau username minimal 3 karakter.' })
+  @MaxLength(120)
+  identifier?: string;
+
+  @ApiPropertyOptional({
+    example: 'andi@demo.com',
+    description: 'Alias kompatibel untuk email atau username.',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsString()
+  @MinLength(3, { message: 'Masukkan email atau username minimal 3 karakter.' })
+  @MaxLength(120)
+  email?: string;
 
   @ApiProperty({ example: 'Password123!' })
   @IsString()

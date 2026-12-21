@@ -66,6 +66,7 @@ model User {
   createdAt        DateTime @default(now())
 
   refreshTokens          RefreshToken[]
+  passwordResetCodes     PasswordResetCode[]
   sentFriendRequests     Friendship[]    @relation("FriendshipRequester")
   receivedFriendRequests Friendship[]    @relation("FriendshipAddressee")
   createdGroups          Group[]         @relation("GroupCreator")
@@ -107,6 +108,23 @@ model EmailVerificationCode {
   createdAt  DateTime  @default(now())
 
   @@index([email, createdAt])
+  @@index([expiresAt])
+}
+
+model PasswordResetCode {
+  id         String    @id @default(cuid())
+  userId     String
+  email      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email, createdAt])
+  @@index([userId, createdAt])
   @@index([expiresAt])
 }
 

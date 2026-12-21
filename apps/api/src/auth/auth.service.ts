@@ -15,6 +15,10 @@ import * as crypto from 'crypto';
 import { CookieOptions, Response } from 'express';
 import { MailService } from '../notifications/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  RequestPasswordResetDto,
+  ResetPasswordDto,
+} from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { RequestRegisterOtpDto } from './dto/request-register-otp.dto';
@@ -427,24 +431,221 @@ export class AuthService {
     return { user: this.toSafeUser(user) };
   }
 
-  async login(dto: LoginDto, res: Response) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
+  private async findUserByIdentifier(rawIdentifier: string) {
+    const cleaned = rawIdentifier.trim().toLowerCase().replace(/^@/, '');
+    if (!cleaned) {
+      return null;
+    }
+    return this.prisma.user.findFirst({
+      where: cleaned.includes('@')
+        ? { email: { equals: cleaned, mode: 'insensitive' } }
+        : { username: { equals: cleaned, mode: 'insensitive' } },
     });
+  }
+
+  async login(dto: LoginDto, res: Response) {
+    const rawIdentifier = (dto.identifier || dto.email || '').trim();
+    if (!rawIdentifier) {
+      throw new BadRequestException('Email atau username wajib diisi.');
+    }
+
+    const user = await this.findUserByIdentifier(rawIdentifier);
 
     if (!user) {
-      throw new UnauthorizedException('Email atau password salah.');
+      throw new UnauthorizedException('Email/username atau password salah.');
     }
 
     const passwordMatches = await bcrypt.compare(dto.password, user.passwordHash);
     if (!passwordMatches) {
-      throw new UnauthorizedException('Email atau password salah.');
+      throw new UnauthorizedException('Email/username atau password salah.');
     }
 
     const tokens = await this.issueTokenPair(user);
     this.setAuthCookies(res, tokens.accessToken, tokens.refreshToken);
 
     return { user: this.toSafeUser(user) };
+  }
+
+  async requestPasswordResetOtp(dto: RequestPasswordResetDto) {
+    const genericResponse = {
+      message:
+        'Jika akun terdaftar, kode reset password 6 digit telah dikirim ke email akunmu.',
+      expiresInSeconds: OTP_TTL_SECONDS,
+      cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+    };
+
+    const user = await this.findUserByIdentifier(dto.identifier);
+    if (!user) {
+      return genericResponse;
+    }
+
+    const now = new Date();
+    const latestCode = await this.prisma.passwordResetCode.findFirst({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (latestCode) {
+      const elapsedMs = now.getTime() - latestCode.createdAt.getTime();
+      const cooldownMs = OTP_RESEND_COOLDOWN_SECONDS * 1000;
+      if (elapsedMs < cooldownMs) {
+        const remainingSeconds = Math.ceil((cooldownMs - elapsedMs) / 1000);
+        throw new HttpException(
+          `Tunggu ${remainingSeconds} detik sebelum meminta kode reset baru.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
+
+    const code = crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const expiresAt = new Date(now.getTime() + OTP_TTL_SECONDS * 1000);
+
+    await this.prisma.passwordResetCode.updateMany({
+      where: { userId: user.id, consumedAt: null },
+      data: { consumedAt: now },
+    });
+
+    const createdRecord = await this.prisma.passwordResetCode.create({
+      data: {
+        userId: user.id,
+        email: user.email,
+        codeHash: this.hashOtp(`reset:${user.id}`, code),
+        expiresAt,
+      },
+    });
+
+    const safeName = this.escapeHtml(user.name || 'Rek');
+    const expiryMinutes = Math.round(OTP_TTL_SECONDS / 60);
+
+    const sent = await this.mailService.sendMail({
+      to: user.email,
+      subject: 'Kode Reset Password BayarenRek!',
+      text: [
+        `Halo ${user.name || 'Rek'}!`,
+        '',
+        `Kode reset password BayarenRek! kamu adalah: ${code}`,
+        '',
+        `Kode ini berlaku selama ${expiryMinutes} menit. Jangan bagikan kode ini ke siapa pun.`,
+        'Jika kamu tidak meminta reset password, abaikan email ini — akunmu tetap aman.',
+        '',
+        'BayarenRek! — Tak Talangi Sek, Tapi Bayaren Rek!',
+      ].join('\n'),
+      html: `
+        <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; background: #FAF9F6; color: #1E293B;">
+          <div style="border: 2px solid #1E293B; border-radius: 16px; background: #FFFFFF; padding: 24px; box-shadow: 4px 4px 0 #1E293B;">
+            <div style="display: inline-block; background: #FDE047; border: 2px solid #1E293B; border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: 13px; margin-bottom: 14px;">
+              BayarenRek!
+            </div>
+            <h2 style="margin: 0 0 8px 0; font-size: 20px;">Reset Password</h2>
+            <p style="margin: 0 0 18px 0; font-size: 14px; color: #334155; line-height: 1.55;">
+              Halo ${safeName}, masukkan kode 6 digit berikut untuk mengatur ulang password akun <strong>BayarenRek!</strong> (@${this.escapeHtml(user.username)}) kamu:
+            </p>
+            <div style="background: #FEF2F2; border: 2px solid #1E293B; border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 18px;">
+              <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 32px; font-weight: 900; letter-spacing: 0.3em; color: #1E293B;">
+                ${code}
+              </span>
+            </div>
+            <p style="margin: 0 0 8px 0; font-size: 13px; color: #475569;">
+              Kode berlaku selama <strong>${expiryMinutes} menit</strong>. Jangan bagikan kode ini ke siapa pun.
+            </p>
+            <p style="margin: 0; font-size: 12px; color: #64748B;">
+              Jika kamu tidak merasa meminta reset password, abaikan saja email ini — password lamamu tidak berubah.
+            </p>
+          </div>
+          <p style="text-align: center; font-size: 12px; color: #64748B; margin-top: 14px;">
+            BayarenRek! &middot; Tak Talangi Sek, Tapi Bayaren Rek!
+          </p>
+        </div>
+      `,
+    });
+
+    if (!sent) {
+      await this.prisma.passwordResetCode.delete({
+        where: { id: createdRecord.id },
+      });
+      throw new ServiceUnavailableException(
+        'Gagal mengirim kode reset password ke email. Coba lagi beberapa saat.',
+      );
+    }
+
+    return genericResponse;
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const user = await this.findUserByIdentifier(dto.identifier);
+    if (!user) {
+      throw new BadRequestException(
+        'Kode reset tidak valid atau sudah kedaluwarsa. Silakan minta kode baru.',
+      );
+    }
+
+    const now = new Date();
+    const record = await this.prisma.passwordResetCode.findFirst({
+      where: { userId: user.id, consumedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!record) {
+      throw new BadRequestException(
+        'Kode reset belum diminta atau sudah terpakai. Silakan kirim kode reset terlebih dahulu.',
+      );
+    }
+
+    if (record.expiresAt <= now) {
+      throw new BadRequestException(
+        'Kode reset sudah kedaluwarsa. Silakan minta kode reset baru.',
+      );
+    }
+
+    if (record.attempts >= OTP_MAX_ATTEMPTS) {
+      throw new BadRequestException(
+        'Terlalu banyak percobaan kode salah. Silakan kirim ulang kode reset baru.',
+      );
+    }
+
+    const candidateHash = this.hashOtp(`reset:${user.id}`, dto.otpCode);
+    if (!this.isHashEqual(record.codeHash, candidateHash)) {
+      const nextAttempts = record.attempts + 1;
+      await this.prisma.passwordResetCode.update({
+        where: { id: record.id },
+        data: { attempts: nextAttempts },
+      });
+      const remaining = OTP_MAX_ATTEMPTS - nextAttempts;
+      throw new BadRequestException(
+        remaining <= 0
+          ? 'Kode reset salah dan batas percobaan habis. Silakan kirim ulang kode baru.'
+          : `Kode reset salah. Sisa percobaan: ${remaining}x.`,
+      );
+    }
+
+    const nextPasswordHash = await bcrypt.hash(dto.newPassword, 10);
+
+    await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.passwordResetCode.updateMany({
+        where: { id: record.id, consumedAt: null },
+        data: { consumedAt: new Date() },
+      });
+      if (consumed.count !== 1) {
+        throw new BadRequestException(
+          'Kode reset sudah digunakan. Silakan minta kode baru.',
+        );
+      }
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash: nextPasswordHash },
+      });
+
+      // Security best practice: revoke all existing refresh token sessions on password reset.
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revoked: false },
+        data: { revoked: true },
+      });
+    });
+
+    return {
+      message: 'Password berhasil diperbarui! Silakan masuk dengan password barumu.',
+    };
   }
 
   async refresh(rawRefreshToken: string | undefined, res: Response) {
