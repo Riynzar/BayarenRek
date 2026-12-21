@@ -4,6 +4,7 @@ import request from 'supertest';
 import {
   createAuthedUser,
   createTestApp,
+  extractLatestOtpFromMailMock,
   TestAppContext,
   truncateDatabase,
   VALID_PNG_BUFFER,
@@ -18,6 +19,8 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
 
   beforeEach(async () => {
     await truncateDatabase(ctx.prisma);
+    ctx.mailMock.sendMail.mockReset();
+    ctx.mailMock.sendMail.mockResolvedValue(true);
   });
 
   afterAll(async () => {
@@ -25,14 +28,28 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
   });
 
   describe('Auth lifecycle & cookie flags', () => {
-    it('registers a user, sets httpOnly cookies with Path=/auth on refresh, and returns safe profile on GET /auth/me', async () => {
+    it('sends email OTP, registers a user, sets httpOnly cookies with Path=/auth on refresh, and returns safe profile on GET /auth/me', async () => {
       const agent = request.agent(ctx.app.getHttpServer());
+
+      const otpRes = await agent.post('/auth/register/request-otp').send({
+        name: '<b>Andi Pratama</b>',
+        username: 'andi_test',
+        email: 'andi@example.com',
+      });
+      expect(otpRes.status).toBe(200);
+      expect(otpRes.body.email).toBe('andi@example.com');
+      expect(otpRes.body.cooldownSeconds).toBe(60);
+      expect(ctx.mailMock.sendMail).toHaveBeenCalledTimes(1);
+
+      const otpCode = extractLatestOtpFromMailMock(ctx.app, 'andi@example.com');
+      expect(otpCode).toMatch(/^\d{6}$/);
 
       const registerRes = await agent.post('/auth/register').send({
         name: '<b>Andi Pratama</b>',
         username: 'andi_test',
         email: 'andi@example.com',
         password: 'Password123',
+        otpCode,
       });
 
       expect(registerRes.status).toBe(201);
@@ -56,6 +73,113 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
       expect(meRes.body.user.passwordHash).toBeUndefined();
     });
 
+    it('enforces email OTP verification rules (cooldown, wrong code lockout, expiry, SMTP failure cleanup)', async () => {
+      const server = ctx.app.getHttpServer();
+
+      // 1. Cannot register without requesting OTP first
+      const noOtpRes = await request(server).post('/auth/register').send({
+        name: 'Budi',
+        username: 'budi_otp',
+        email: 'budi.otp@example.com',
+        password: 'Password123',
+        otpCode: '123456',
+      });
+      expect(noOtpRes.status).toBe(400);
+
+      // 2. If SMTP fails, returns 503 and deletes pending OTP so user is not locked in cooldown
+      ctx.mailMock.sendMail.mockResolvedValueOnce(false);
+      const smtpFailRes = await request(server)
+        .post('/auth/register/request-otp')
+        .send({
+          name: 'Budi',
+          username: 'budi_otp',
+          email: 'budi.otp@example.com',
+        });
+      expect(smtpFailRes.status).toBe(503);
+
+      // 3. Immediately retrying after SMTP failure succeeds (no cooldown penalty)
+      const otpRes = await request(server)
+        .post('/auth/register/request-otp')
+        .send({
+          name: 'Budi',
+          username: 'budi_otp',
+          email: 'budi.otp@example.com',
+        });
+      expect(otpRes.status).toBe(200);
+      const realCode = extractLatestOtpFromMailMock(ctx.app, 'budi.otp@example.com');
+
+      // 4. Requesting again within 60s returns 429 cooldown
+      const cooldownRes = await request(server)
+        .post('/auth/register/request-otp')
+        .send({
+          name: 'Budi',
+          username: 'budi_otp',
+          email: 'budi.otp@example.com',
+        });
+      expect(cooldownRes.status).toBe(429);
+
+      // 5. Wrong code increments attempts and locks out after 5 tries
+      const wrongCode = realCode === '000000' ? '999999' : '000000';
+      for (let i = 0; i < 5; i += 1) {
+        const badTry = await request(server).post('/auth/register').send({
+          name: 'Budi',
+          username: 'budi_otp',
+          email: 'budi.otp@example.com',
+          password: 'Password123',
+          otpCode: wrongCode,
+        });
+        expect(badTry.status).toBe(400);
+      }
+
+      // Even the real code is rejected once attempt limit is reached
+      const lockedRes = await request(server).post('/auth/register').send({
+        name: 'Budi',
+        username: 'budi_otp',
+        email: 'budi.otp@example.com',
+        password: 'Password123',
+        otpCode: realCode,
+      });
+      expect(lockedRes.status).toBe(400);
+
+      // 6. Expired OTP is rejected cleanly
+      await ctx.prisma.emailVerificationCode.updateMany({
+        where: { email: 'budi.otp@example.com' },
+        data: {
+          attempts: 0,
+          createdAt: new Date(Date.now() - 120_000),
+          expiresAt: new Date(Date.now() - 1_000),
+        },
+      });
+      const expiredRes = await request(server).post('/auth/register').send({
+        name: 'Budi',
+        username: 'budi_otp',
+        email: 'budi.otp@example.com',
+        password: 'Password123',
+        otpCode: realCode,
+      });
+      expect(expiredRes.status).toBe(400);
+
+      // 7. After cooldown has elapsed, requesting a fresh OTP works and completes registration
+      const freshOtpRes = await request(server)
+        .post('/auth/register/request-otp')
+        .send({
+          name: 'Budi',
+          username: 'budi_otp',
+          email: 'budi.otp@example.com',
+        });
+      expect(freshOtpRes.status).toBe(200);
+      const freshCode = extractLatestOtpFromMailMock(ctx.app, 'budi.otp@example.com');
+
+      const finalReg = await request(server).post('/auth/register').send({
+        name: 'Budi',
+        username: 'budi_otp',
+        email: 'budi.otp@example.com',
+        password: 'Password123',
+        otpCode: freshCode,
+      });
+      expect(finalReg.status).toBe(201);
+    });
+
     it('rejects invalid registration input (400) and duplicate email/username (409)', async () => {
       const server = ctx.app.getHttpServer();
 
@@ -64,6 +188,7 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
         username: 'andi1',
         email: 'andi@example.com',
         password: 'onlyletters',
+        otpCode: '123456',
       });
       expect(badPasswordRes.status).toBe(400);
       expect(badPasswordRes.body).toHaveProperty('statusCode', 400);
@@ -73,8 +198,18 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
         username: 'BAD-NAME!',
         email: 'andi@example.com',
         password: 'Password123',
+        otpCode: '123456',
       });
       expect(badUsernameRes.status).toBe(400);
+
+      const badOtpFormatRes = await request(server).post('/auth/register').send({
+        name: 'Andi',
+        username: 'andi1',
+        email: 'andi@example.com',
+        password: 'Password123',
+        otpCode: 'abc',
+      });
+      expect(badOtpFormatRes.status).toBe(400);
 
       await createAuthedUser(ctx.app, {
         name: 'Andi',
@@ -82,11 +217,30 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
         email: 'andi@example.com',
       });
 
+      const dupOtpEmailRes = await request(server)
+        .post('/auth/register/request-otp')
+        .send({
+          name: 'Other',
+          username: 'other_user',
+          email: 'andi@example.com',
+        });
+      expect(dupOtpEmailRes.status).toBe(409);
+
+      const dupOtpUserRes = await request(server)
+        .post('/auth/register/request-otp')
+        .send({
+          name: 'Other',
+          username: 'andi',
+          email: 'other@example.com',
+        });
+      expect(dupOtpUserRes.status).toBe(409);
+
       const dupEmailRes = await request(server).post('/auth/register').send({
         name: 'Other',
         username: 'other_user',
         email: 'andi@example.com',
         password: 'Password123',
+        otpCode: '123456',
       });
       expect(dupEmailRes.status).toBe(409);
 
@@ -95,6 +249,7 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
         username: 'andi',
         email: 'other@example.com',
         password: 'Password123',
+        otpCode: '123456',
       });
       expect(dupUserRes.status).toBe(409);
     });
@@ -132,12 +287,20 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
     it('rotates refresh token and revokes entire family on reuse detection', async () => {
       const server = ctx.app.getHttpServer();
 
-      // 1. Register and capture the first refresh token cookie
+      // 1. Request OTP, register, and capture the first refresh token cookie
+      await request(server).post('/auth/register/request-otp').send({
+        name: 'Andi',
+        username: 'andi',
+        email: 'andi@example.com',
+      });
+      const otpCode = extractLatestOtpFromMailMock(ctx.app, 'andi@example.com');
+
       const regRes = await request(server).post('/auth/register').send({
         name: 'Andi',
         username: 'andi',
         email: 'andi@example.com',
         password: 'Password123!',
+        otpCode,
       });
       const initialCookies = regRes.headers['set-cookie'] as unknown as string[];
       const oldRefreshCookie = initialCookies

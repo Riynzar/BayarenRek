@@ -93,8 +93,33 @@ export async function truncateDatabase(prisma: PrismaService): Promise<void> {
   await prisma.groupMember.deleteMany();
   await prisma.group.deleteMany();
   await prisma.friendship.deleteMany();
+  await prisma.emailVerificationCode.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.user.deleteMany();
+}
+
+export function extractLatestOtpFromMailMock(
+  app: INestApplication,
+  email: string,
+): string {
+  const mailService = app.get(MailService) as unknown as {
+    sendMail: jest.Mock;
+  };
+  const targetEmail = email.trim().toLowerCase();
+  const calls = [...mailService.sendMail.mock.calls].reverse();
+  for (const [input] of calls) {
+    if (
+      typeof input?.to === 'string' &&
+      input.to.toLowerCase() === targetEmail &&
+      typeof input.text === 'string'
+    ) {
+      const match = input.text.match(/\b(\d{6})\b/);
+      if (match) {
+        return match[1];
+      }
+    }
+  }
+  throw new Error(`No 6-digit OTP email found in mailMock for ${email}`);
 }
 
 export interface AuthedAgent {
@@ -112,11 +137,24 @@ export async function createAuthedUser(
   data: { name: string; username: string; email: string; password?: string },
 ): Promise<AuthedAgent> {
   const agent = request.agent(app.getHttpServer());
+  const otpRes = await agent.post('/auth/register/request-otp').send({
+    name: data.name,
+    username: data.username,
+    email: data.email,
+  });
+  if (otpRes.status !== 200) {
+    throw new Error(
+      `Failed to request OTP for test user ${data.email}: ${otpRes.status} ${JSON.stringify(otpRes.body)}`,
+    );
+  }
+  const otpCode = extractLatestOtpFromMailMock(app, data.email);
+
   const res = await agent.post('/auth/register').send({
     name: data.name,
     username: data.username,
     email: data.email,
     password: data.password ?? 'Password123!',
+    otpCode,
   });
   if (res.status !== 201) {
     throw new Error(

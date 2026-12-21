@@ -43,4 +43,12 @@ export class RegisterDto {
     message: 'Password harus mengandung minimal satu huruf dan satu angka.',
   })
   password!: string;
+
+  @ApiProperty({ example: '123456' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Matches(/^\d{6}$/, {
+    message: 'Kode verifikasi harus berupa 6 digit angka.',
+  })
+  otpCode!: string;
 }

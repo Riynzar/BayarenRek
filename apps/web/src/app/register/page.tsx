@@ -2,10 +2,17 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, UserPlus } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -43,10 +50,22 @@ const registerSchema = z.object({
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
+interface RequestOtpResponse {
+  message: string;
+  email: string;
+  expiresInSeconds: number;
+  cooldownSeconds: number;
+}
+
 export default function RegisterPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [focusedField, setFocusedField] = useState<'none' | 'other' | 'password'>('none');
+  const [step, setStep] = useState<'details' | 'verify'>('details');
+  const [pendingValues, setPendingValues] = useState<RegisterFormValues | null>(null);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  const [focusedField, setFocusedField] = useState<'none' | 'other' | 'password' | 'otp'>('none');
 
   const {
     register,
@@ -57,11 +76,48 @@ export default function RegisterPage() {
     defaultValues: { name: '', username: '', email: '', password: '' },
   });
 
-  const registerMutation = useMutation({
+  useEffect(() => {
+    if (cooldown <= 0) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldown]);
+
+  const requestOtpMutation = useMutation({
     mutationFn: (values: RegisterFormValues) =>
+      apiFetch<RequestOtpResponse>('/auth/register/request-otp', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: values.name,
+          username: values.username,
+          email: values.email,
+        }),
+      }),
+    onSuccess: (data, values) => {
+      setPendingValues(values);
+      setStep('verify');
+      setOtpCode('');
+      setOtpError(null);
+      setCooldown(data.cooldownSeconds ?? 60);
+      toast.success(`Kode 6 digit dikirim ke ${data.email}! Cek inbox atau spam ya.`);
+    },
+    onError: (err) => {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : 'Gagal mengirim kode verifikasi ke email.',
+      );
+    },
+  });
+
+  const registerMutation = useMutation({
+    mutationFn: (payload: RegisterFormValues & { otpCode: string }) =>
       apiFetch<{ user: SafeUser }>('/auth/register', {
         method: 'POST',
-        body: JSON.stringify(values),
+        body: JSON.stringify(payload),
       }),
     onSuccess: (data) => {
       queryClient.setQueryData(AUTH_ME_QUERY_KEY, data.user);
@@ -69,28 +125,67 @@ export default function RegisterPage() {
       router.replace('/dashboard');
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal mendaftarkan akun.');
+      const msg = err instanceof ApiError ? err.message : 'Gagal memverifikasi kode.';
+      setOtpError(msg);
+      toast.error(msg);
     },
   });
 
-  const hasError = Boolean(
-    errors.name || errors.username || errors.email || errors.password || registerMutation.isError,
+  const handleVerifySubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!pendingValues) {
+      setStep('details');
+      return;
+    }
+    const normalized = otpCode.replace(/\D/g, '');
+    if (normalized.length !== 6) {
+      setOtpError('Masukkan 6 digit kode verifikasi dari email kamu.');
+      return;
+    }
+    setOtpError(null);
+    registerMutation.mutate({ ...pendingValues, otpCode: normalized });
+  };
+
+  const hasDetailsError = Boolean(
+    errors.name ||
+      errors.username ||
+      errors.email ||
+      errors.password ||
+      requestOtpMutation.isError,
   );
+
   let oyenMood: OyenMood = 'waving';
   let oyenSpeech = 'Wih konco anyar! Daftar dulu yuk, rek!';
 
-  if (registerMutation.isPending) {
-    oyenMood = 'celebrate';
-    oyenSpeech = 'Bentar, lagi bikinin akunmu~';
+  if (step === 'verify') {
+    if (registerMutation.isPending) {
+      oyenMood = 'celebrate';
+      oyenSpeech = 'Mantap! Oyen lagi bikinin akunmu~';
+    } else if (requestOtpMutation.isPending) {
+      oyenMood = 'curious';
+      oyenSpeech = 'Bentar, Oyen kirim ulang kodenya ya~';
+    } else if (otpError) {
+      oyenMood = 'shocked';
+      oyenSpeech = 'Waduh kodenya kurang pas nih, cek email lagi ya!';
+    } else if (focusedField === 'otp' || otpCode.length > 0) {
+      oyenMood = 'curious';
+      oyenSpeech = 'Hampir beres rek, 6 angka aja!';
+    } else {
+      oyenMood = 'alert';
+      oyenSpeech = 'Cek inbox/spam emailmu rek! Masukin kode 6 digit ya~';
+    }
+  } else if (requestOtpMutation.isPending) {
+    oyenMood = 'curious';
+    oyenSpeech = 'Bentar, Oyen kirim kode ke emailmu sek~';
   } else if (focusedField === 'password') {
     oyenMood = 'cover-eyes';
     oyenSpeech = 'Rahasia! Oyen tutup mata sek~';
-  } else if (hasError) {
+  } else if (hasDetailsError) {
     oyenMood = 'shocked';
     oyenSpeech = 'Cek dulu isian yang merah ya, rek!';
   } else if (focusedField === 'other') {
     oyenMood = 'curious';
-    oyenSpeech = 'Isi nama & username kerenmu ya!';
+    oyenSpeech = 'Isi nama, username & email aktifmu ya!';
   }
 
   const nameField = register('name');
@@ -124,152 +219,287 @@ export default function RegisterPage() {
         </div>
 
         <section className="brutal-card p-6 sm:p-8 pt-9 bg-white space-y-5">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-extrabold text-ink">Daftar Akun Baru</h1>
-            <p className="text-sm text-slate-600">
-              Buat akun gratis biar patungan sama teman makin transparan.
-            </p>
+          <div className="flex items-center gap-2 text-xs font-extrabold">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-2 border-ink ${
+                step === 'details' ? 'bg-butter text-ink' : 'bg-lime text-ink'
+              }`}
+            >
+              {step === 'verify' ? (
+                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <span>1</span>
+              )}
+              Data Akun
+            </span>
+            <span className="h-0.5 flex-1 bg-ink/20 rounded-full" aria-hidden="true" />
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-2 border-ink ${
+                step === 'verify'
+                  ? 'bg-butter text-ink'
+                  : 'bg-slate-100 text-slate-500'
+              }`}
+            >
+              <span>2</span>
+              Kode Email
+            </span>
           </div>
 
-          <form
-            onSubmit={handleSubmit((values) => registerMutation.mutate(values))}
-            className="space-y-4"
-            noValidate
-          >
-            <div className="space-y-1.5">
-              <label htmlFor="name" className="block text-sm font-bold text-ink">
-                Nama Lengkap
-              </label>
-              <input
-                id="name"
-                type="text"
-                autoComplete="name"
-                placeholder="Andi Pratama"
-                aria-invalid={Boolean(errors.name)}
-                aria-describedby={errors.name ? 'reg-name-error' : undefined}
-                className="brutal-input"
-                {...nameField}
-                onFocus={() => setFocusedField('other')}
-                onBlur={(e) => {
-                  nameField.onBlur(e);
-                  setFocusedField('none');
-                }}
-              />
-              {errors.name ? (
-                <p
-                  id="reg-name-error"
-                  className="text-xs font-semibold text-rose-600"
-                  role="alert"
-                >
-                  {errors.name.message}
+          {step === 'details' ? (
+            <>
+              <div className="space-y-1">
+                <h1 className="text-2xl font-extrabold text-ink">Daftar Akun Baru</h1>
+                <p className="text-sm text-slate-600">
+                  Isi data dulu, lalu kami kirim kode verifikasi 6 digit ke email kamu.
                 </p>
-              ) : null}
-            </div>
+              </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="username" className="block text-sm font-bold text-ink">
-                Username
-              </label>
-              <input
-                id="username"
-                type="text"
-                autoComplete="username"
-                placeholder="andi_kos"
-                aria-invalid={Boolean(errors.username)}
-                aria-describedby={
-                  errors.username ? 'reg-username-error' : undefined
-                }
-                className="brutal-input"
-                {...usernameField}
-                onFocus={() => setFocusedField('other')}
-                onBlur={(e) => {
-                  usernameField.onBlur(e);
-                  setFocusedField('none');
-                }}
-              />
-              {errors.username ? (
-                <p
-                  id="reg-username-error"
-                  className="text-xs font-semibold text-rose-600"
-                  role="alert"
+              <form
+                onSubmit={handleSubmit((values) => requestOtpMutation.mutate(values))}
+                className="space-y-4"
+                noValidate
+              >
+                <div className="space-y-1.5">
+                  <label htmlFor="name" className="block text-sm font-bold text-ink">
+                    Nama Lengkap
+                  </label>
+                  <input
+                    id="name"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Andi Pratama"
+                    aria-invalid={Boolean(errors.name)}
+                    aria-describedby={errors.name ? 'reg-name-error' : undefined}
+                    className="brutal-input"
+                    {...nameField}
+                    onFocus={() => setFocusedField('other')}
+                    onBlur={(e) => {
+                      nameField.onBlur(e);
+                      setFocusedField('none');
+                    }}
+                  />
+                  {errors.name ? (
+                    <p
+                      id="reg-name-error"
+                      className="text-xs font-semibold text-rose-600"
+                      role="alert"
+                    >
+                      {errors.name.message}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="username" className="block text-sm font-bold text-ink">
+                    Username
+                  </label>
+                  <input
+                    id="username"
+                    type="text"
+                    autoComplete="username"
+                    placeholder="andi_kos"
+                    aria-invalid={Boolean(errors.username)}
+                    aria-describedby={
+                      errors.username ? 'reg-username-error' : undefined
+                    }
+                    className="brutal-input"
+                    {...usernameField}
+                    onFocus={() => setFocusedField('other')}
+                    onBlur={(e) => {
+                      usernameField.onBlur(e);
+                      setFocusedField('none');
+                    }}
+                  />
+                  {errors.username ? (
+                    <p
+                      id="reg-username-error"
+                      className="text-xs font-semibold text-rose-600"
+                      role="alert"
+                    >
+                      {errors.username.message}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="email" className="block text-sm font-bold text-ink">
+                    Email Aktif
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="andi@example.com"
+                    aria-invalid={Boolean(errors.email)}
+                    aria-describedby={errors.email ? 'reg-email-error' : undefined}
+                    className="brutal-input"
+                    {...emailField}
+                    onFocus={() => setFocusedField('other')}
+                    onBlur={(e) => {
+                      emailField.onBlur(e);
+                      setFocusedField('none');
+                    }}
+                  />
+                  {errors.email ? (
+                    <p
+                      id="reg-email-error"
+                      className="text-xs font-semibold text-rose-600"
+                      role="alert"
+                    >
+                      {errors.email.message}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="password" className="block text-sm font-bold text-ink">
+                    Password
+                  </label>
+                  <input
+                    id="password"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="Min 8 karakter, ada huruf & angka"
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={
+                      errors.password ? 'reg-password-error' : undefined
+                    }
+                    className="brutal-input"
+                    {...passwordField}
+                    onFocus={() => setFocusedField('password')}
+                    onBlur={(e) => {
+                      passwordField.onBlur(e);
+                      setFocusedField('none');
+                    }}
+                  />
+                  {errors.password ? (
+                    <p
+                      id="reg-password-error"
+                      className="text-xs font-semibold text-rose-600"
+                      role="alert"
+                    >
+                      {errors.password.message}
+                    </p>
+                  ) : null}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={requestOtpMutation.isPending}
+                  className="brutal-btn w-full bg-butter text-ink py-3 px-4 text-base"
                 >
-                  {errors.username.message}
+                  <Mail className="w-4 h-4" aria-hidden="true" />
+                  {requestOtpMutation.isPending
+                    ? 'Mengirim kode ke email...'
+                    : 'Kirim Kode Verifikasi'}
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
+              <div className="space-y-1">
+                <h1 className="text-2xl font-extrabold text-ink">Verifikasi Email</h1>
+                <p className="text-sm text-slate-600">
+                  Masukkan 6 digit kode verifikasi yang kami kirim ke email kamu untuk
+                  menyelesaikan pendaftaran.
                 </p>
-              ) : null}
-            </div>
+              </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="email" className="block text-sm font-bold text-ink">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="andi@example.com"
-                aria-invalid={Boolean(errors.email)}
-                aria-describedby={errors.email ? 'reg-email-error' : undefined}
-                className="brutal-input"
-                {...emailField}
-                onFocus={() => setFocusedField('other')}
-                onBlur={(e) => {
-                  emailField.onBlur(e);
-                  setFocusedField('none');
-                }}
-              />
-              {errors.email ? (
-                <p
-                  id="reg-email-error"
-                  className="text-xs font-semibold text-rose-600"
-                  role="alert"
+              <div className="rounded-xl border-2 border-ink bg-butter/35 p-3.5 text-xs text-ink space-y-1">
+                <p className="font-extrabold flex items-center gap-1.5 break-all">
+                  <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {pendingValues?.email}
+                </p>
+                <p className="text-slate-700 font-medium">
+                  Kode berlaku 10 menit. Belum masuk? Cek folder Spam atau Promosi ya.
+                </p>
+              </div>
+
+              <form onSubmit={handleVerifySubmit} className="space-y-4" noValidate>
+                <div className="space-y-1.5">
+                  <label htmlFor="otpCode" className="block text-sm font-bold text-ink">
+                    Kode Verifikasi (6 Digit)
+                  </label>
+                  <input
+                    id="otpCode"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    autoFocus
+                    placeholder="000000"
+                    value={otpCode}
+                    aria-invalid={Boolean(otpError)}
+                    aria-describedby={otpError ? 'reg-otp-error' : undefined}
+                    className="brutal-input text-center font-mono text-2xl font-extrabold tracking-[0.45em] py-3"
+                    onFocus={() => setFocusedField('otp')}
+                    onBlur={() => setFocusedField('none')}
+                    onChange={(e) => {
+                      const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 6);
+                      setOtpCode(digitsOnly);
+                      if (otpError) {
+                        setOtpError(null);
+                      }
+                    }}
+                  />
+                  {otpError ? (
+                    <p
+                      id="reg-otp-error"
+                      className="text-xs font-semibold text-rose-600"
+                      role="alert"
+                    >
+                      {otpError}
+                    </p>
+                  ) : null}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={registerMutation.isPending || otpCode.length !== 6}
+                  className="brutal-btn w-full bg-lime text-ink py-3 px-4 text-base"
                 >
-                  {errors.email.message}
-                </p>
-              ) : null}
-            </div>
+                  <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                  {registerMutation.isPending
+                    ? 'Memverifikasi & bikin akun...'
+                    : 'Verifikasi & Buat Akun'}
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </form>
 
-            <div className="space-y-1.5">
-              <label htmlFor="password" className="block text-sm font-bold text-ink">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                placeholder="Min 8 karakter, ada huruf & angka"
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby={
-                  errors.password ? 'reg-password-error' : undefined
-                }
-                className="brutal-input"
-                {...passwordField}
-                onFocus={() => setFocusedField('password')}
-                onBlur={(e) => {
-                  passwordField.onBlur(e);
-                  setFocusedField('none');
-                }}
-              />
-              {errors.password ? (
-                <p
-                  id="reg-password-error"
-                  className="text-xs font-semibold text-rose-600"
-                  role="alert"
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('details');
+                    setOtpError(null);
+                    setFocusedField('none');
+                  }}
+                  className="inline-flex items-center gap-1 font-bold text-slate-600 hover:text-ink"
                 >
-                  {errors.password.message}
-                </p>
-              ) : null}
-            </div>
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  Ubah Data / Email
+                </button>
 
-            <button
-              type="submit"
-              disabled={registerMutation.isPending}
-              className="brutal-btn w-full bg-lime text-ink py-3 px-4 text-base"
-            >
-              <UserPlus className="w-4 h-4" aria-hidden="true" />
-              {registerMutation.isPending ? 'Lagi bikin akun...' : 'Daftar Sekarang'}
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </form>
+                <button
+                  type="button"
+                  disabled={cooldown > 0 || requestOtpMutation.isPending || !pendingValues}
+                  onClick={() => {
+                    if (pendingValues) {
+                      requestOtpMutation.mutate(pendingValues);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 font-extrabold text-ink underline decoration-2 decoration-butter underline-offset-4 disabled:opacity-50 disabled:no-underline"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${requestOtpMutation.isPending ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  {cooldown > 0 ? `Kirim ulang (${cooldown}d)` : 'Kirim Ulang Kode'}
+                </button>
+              </div>
+            </>
+          )}
 
           <p className="text-sm text-center text-slate-600">
             Sudah punya akun?{' '}

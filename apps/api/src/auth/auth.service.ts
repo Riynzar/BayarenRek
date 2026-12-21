@@ -1,6 +1,10 @@
 import {
+  BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -8,12 +12,17 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { CookieOptions, Response } from 'express';
+import { MailService } from '../notifications/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { RequestRegisterOtpDto } from './dto/request-register-otp.dto';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60; // 15 minutes
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
+const OTP_TTL_SECONDS = 10 * 60; // 10 minutes
+const OTP_RESEND_COOLDOWN_SECONDS = 60; // 60 seconds
+const OTP_MAX_ATTEMPTS = 5;
 
 export interface SafeUserView {
   id: string;
@@ -31,10 +40,36 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly mailService: MailService,
   ) {}
 
   private hashToken(rawToken: string): string {
     return crypto.createHash('sha256').update(rawToken).digest('hex');
+  }
+
+  private hashOtp(email: string, code: string): string {
+    return crypto
+      .createHmac('sha256', this.getAccessSecret())
+      .update(`${email.trim().toLowerCase()}:${code.trim()}`)
+      .digest('hex');
+  }
+
+  private isHashEqual(expectedHex: string, actualHex: string): boolean {
+    const expected = Buffer.from(expectedHex, 'hex');
+    const actual = Buffer.from(actualHex, 'hex');
+    if (expected.length !== actual.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(expected, actual);
+  }
+
+  private escapeHtml(raw: string): string {
+    return raw
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   private getAccessSecret(): string {
@@ -166,6 +201,119 @@ export class AuthService {
     return { accessToken, refreshToken, familyId: resolvedFamilyId };
   }
 
+  async requestRegisterOtp(dto: RequestRegisterOtpDto) {
+    const existing = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ email: dto.email }, { username: dto.username }],
+      },
+      select: { email: true, username: true },
+    });
+
+    if (existing) {
+      if (existing.email === dto.email) {
+        throw new ConflictException('Email sudah terdaftar.');
+      }
+      throw new ConflictException('Username sudah digunakan.');
+    }
+
+    const now = new Date();
+    const latestCode = await this.prisma.emailVerificationCode.findFirst({
+      where: { email: dto.email },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (latestCode) {
+      const elapsedMs = now.getTime() - latestCode.createdAt.getTime();
+      const cooldownMs = OTP_RESEND_COOLDOWN_SECONDS * 1000;
+      if (elapsedMs < cooldownMs) {
+        const remainingSeconds = Math.ceil((cooldownMs - elapsedMs) / 1000);
+        throw new HttpException(
+          `Tunggu ${remainingSeconds} detik sebelum meminta kode verifikasi baru.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
+
+    const code = crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const expiresAt = new Date(now.getTime() + OTP_TTL_SECONDS * 1000);
+
+    // Invalidate any previous unconsumed OTPs so only the newest code is valid.
+    await this.prisma.emailVerificationCode.updateMany({
+      where: { email: dto.email, consumedAt: null },
+      data: { consumedAt: now },
+    });
+
+    const createdRecord = await this.prisma.emailVerificationCode.create({
+      data: {
+        email: dto.email,
+        codeHash: this.hashOtp(dto.email, code),
+        expiresAt,
+      },
+    });
+
+    const greetingName = dto.name?.trim() || 'Rek';
+    const safeName = this.escapeHtml(greetingName);
+    const expiryMinutes = Math.round(OTP_TTL_SECONDS / 60);
+
+    const sent = await this.mailService.sendMail({
+      to: dto.email,
+      subject: 'Kode Verifikasi Daftar BayarenRek!',
+      text: [
+        `Halo ${greetingName}!`,
+        '',
+        `Kode verifikasi pendaftaran BayarenRek! kamu adalah: ${code}`,
+        '',
+        `Kode ini berlaku selama ${expiryMinutes} menit. Jangan bagikan kode ini ke siapa pun.`,
+        'Jika kamu tidak merasa mendaftar di BayarenRek!, abaikan saja email ini.',
+        '',
+        'BayarenRek! — Tak Talangi Sek, Tapi Bayaren Rek!',
+      ].join('\n'),
+      html: `
+        <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; background: #FFFDF7; color: #18181B;">
+          <div style="border: 2px solid #18181B; border-radius: 16px; background: #FFFFFF; padding: 24px; box-shadow: 4px 4px 0 #18181B;">
+            <div style="display: inline-block; background: #FFE156; border: 2px solid #18181B; border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: 13px; margin-bottom: 14px;">
+              BayarenRek!
+            </div>
+            <h2 style="margin: 0 0 8px 0; font-size: 20px;">Halo ${safeName}!</h2>
+            <p style="margin: 0 0 18px 0; font-size: 14px; color: #3F3F46; line-height: 1.5;">
+              Masukkan kode verifikasi 6 digit berikut untuk menyelesaikan pendaftaran akun <strong>BayarenRek!</strong> kamu:
+            </p>
+            <div style="background: #F4FCE3; border: 2px solid #18181B; border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 18px;">
+              <span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 32px; font-weight: 900; letter-spacing: 0.3em; color: #18181B;">
+                ${code}
+              </span>
+            </div>
+            <p style="margin: 0 0 8px 0; font-size: 13px; color: #52525B;">
+              Kode ini berlaku selama <strong>${expiryMinutes} menit</strong>. Jangan bagikan kode ini ke siapa pun.
+            </p>
+            <p style="margin: 0; font-size: 12px; color: #71717A;">
+              Kalau kamu tidak merasa mendaftar di BayarenRek!, abaikan saja email ini.
+            </p>
+          </div>
+          <p style="text-align: center; font-size: 12px; color: #71717A; margin-top: 14px;">
+            BayarenRek! · Tak Talangi Sek, Tapi Bayaren Rek!
+          </p>
+        </div>
+      `,
+    });
+
+    if (!sent) {
+      await this.prisma.emailVerificationCode.delete({
+        where: { id: createdRecord.id },
+      });
+      throw new ServiceUnavailableException(
+        'Gagal mengirim kode verifikasi ke email. Coba lagi beberapa saat.',
+      );
+    }
+
+    return {
+      message: 'Kode verifikasi 6 digit telah dikirim ke email kamu.',
+      email: dto.email,
+      expiresInSeconds: OTP_TTL_SECONDS,
+      cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+    };
+  }
+
   async register(dto: RegisterDto, res: Response) {
     const existing = await this.prisma.user.findFirst({
       where: {
@@ -181,15 +329,66 @@ export class AuthService {
       throw new ConflictException('Username sudah digunakan.');
     }
 
+    const now = new Date();
+    const verification = await this.prisma.emailVerificationCode.findFirst({
+      where: { email: dto.email, consumedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!verification) {
+      throw new BadRequestException(
+        'Kode verifikasi belum diminta atau sudah terpakai. Silakan kirim kode ke email terlebih dahulu.',
+      );
+    }
+
+    if (verification.expiresAt <= now) {
+      throw new BadRequestException(
+        'Kode verifikasi sudah kedaluwarsa. Silakan kirim ulang kode baru.',
+      );
+    }
+
+    if (verification.attempts >= OTP_MAX_ATTEMPTS) {
+      throw new BadRequestException(
+        'Terlalu banyak percobaan kode salah. Silakan kirim ulang kode baru.',
+      );
+    }
+
+    const candidateHash = this.hashOtp(dto.email, dto.otpCode);
+    if (!this.isHashEqual(verification.codeHash, candidateHash)) {
+      const nextAttempts = verification.attempts + 1;
+      await this.prisma.emailVerificationCode.update({
+        where: { id: verification.id },
+        data: { attempts: nextAttempts },
+      });
+      const remaining = OTP_MAX_ATTEMPTS - nextAttempts;
+      throw new BadRequestException(
+        remaining <= 0
+          ? 'Kode verifikasi salah dan batas percobaan habis. Silakan kirim ulang kode baru.'
+          : `Kode verifikasi salah. Sisa percobaan: ${remaining}x.`,
+      );
+    }
+
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
-    const user = await this.prisma.user.create({
-      data: {
-        name: dto.name,
-        username: dto.username,
-        email: dto.email,
-        passwordHash,
-      },
+    const user = await this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.emailVerificationCode.updateMany({
+        where: { id: verification.id, consumedAt: null },
+        data: { consumedAt: new Date() },
+      });
+      if (consumed.count !== 1) {
+        throw new BadRequestException(
+          'Kode verifikasi sudah digunakan. Silakan kirim ulang kode baru.',
+        );
+      }
+
+      return tx.user.create({
+        data: {
+          name: dto.name,
+          username: dto.username,
+          email: dto.email,
+          passwordHash,
+        },
+      });
     });
 
     const tokens = await this.issueTokenPair(user);

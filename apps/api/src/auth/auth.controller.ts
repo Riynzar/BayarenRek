@@ -19,6 +19,7 @@ import {
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { RequestRegisterOtpDto } from './dto/request-register-otp.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 @ApiTags('Auth')
@@ -26,9 +27,21 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Post('register/request-otp')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Send a 6-digit email verification OTP before creating an account',
+  })
+  requestRegisterOtp(@Body() dto: RequestRegisterOtpDto) {
+    return this.authService.requestRegisterOtp(dto);
+  }
+
   @Post('register')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Register a new user and set httpOnly auth cookies' })
+  @ApiOperation({
+    summary: 'Verify email OTP, register a new user, and set httpOnly auth cookies',
+  })
   register(
     @Body() dto: RegisterDto,
     @Res({ passthrough: true }) res: Response,
