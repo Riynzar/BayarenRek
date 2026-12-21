@@ -83,8 +83,8 @@ describe('Phase 7 E2E — Notifications, Email Triggers & Web Push Subscription'
       '/notifications?isRead=false&page=1&limit=10',
     );
     expect(abdulNotifs.status).toBe(200);
-    expect(abdulNotifs.body.unreadCount).toBe(3); // FRIEND + GROUP + EXPENSE
-    expect(abdulNotifs.body.data).toHaveLength(3);
+    expect(abdulNotifs.body.unreadCount).toBe(4); // FRIEND + GROUP invite + GROUP new event + EXPENSE
+    expect(abdulNotifs.body.data).toHaveLength(4);
 
     const onlyExpense = await abdul.agent.get(
       '/notifications?type=EXPENSE&page=1&limit=10',
@@ -106,7 +106,7 @@ describe('Phase 7 E2E — Notifications, Email Triggers & Web Push Subscription'
     // Abdul marks all remaining read
     const readAll = await abdul.agent.patch('/notifications/read-all');
     expect(readAll.status).toBe(200);
-    expect(readAll.body.updatedCount).toBe(2);
+    expect(readAll.body.updatedCount).toBe(3);
 
     const afterAll = await abdul.agent.get('/notifications?isRead=false');
     expect(afterAll.body.unreadCount).toBe(0);

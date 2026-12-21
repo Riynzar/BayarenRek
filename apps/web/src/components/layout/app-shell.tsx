@@ -21,6 +21,7 @@ import { OyenMascot, OyenMiniIcon } from '@/components/mascot/oyen-mascot';
 import { useAuth } from '@/hooks/use-auth';
 import { getProtectedFileUrl } from '@/lib/api';
 import { getInitials } from '@/lib/format';
+import { consumeManualLogoutFlag, sanitizeNextPath } from '@/lib/redirect';
 
 export const FAB_ACTION_EVENT = 'bayarenrek:fab-action';
 
@@ -40,9 +41,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isLoading && !user) {
-      router.replace('/login');
+      if (consumeManualLogoutFlag()) {
+        router.replace('/login');
+        return;
+      }
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      const nextTarget = sanitizeNextPath(`${pathname}${search}`);
+      const loginDest =
+        nextTarget !== '/dashboard'
+          ? `/login?next=${encodeURIComponent(nextTarget)}`
+          : '/login';
+      router.replace(loginDest);
     }
-  }, [isLoading, user, router]);
+  }, [isLoading, user, pathname, router]);
 
   if (isLoading || !user) {
     return (

@@ -10,6 +10,7 @@ export interface ConfirmDialogProps {
   description: string;
   confirmLabel: string;
   cancelLabel?: string;
+  variant?: 'danger' | 'primary';
   isPending?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -28,6 +29,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   cancelLabel = 'Batal',
+  variant = 'danger',
   isPending = false,
   onConfirm,
   onCancel,
@@ -118,10 +120,20 @@ export function ConfirmDialog({
 
         <div className="flex items-start gap-4 pr-6">
           <div className="shrink-0">
-            <OyenMascot mood="shocked" size={64} interactive={false} />
+            <OyenMascot
+              mood={variant === 'primary' ? 'curious' : 'shocked'}
+              size={64}
+              interactive={false}
+            />
           </div>
           <div className="space-y-1.5 min-w-0">
-            <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-red-700 bg-rose-100 border-[1.5px] border-ink rounded-full px-2.5 py-0.5">
+            <div
+              className={`inline-flex items-center gap-1.5 text-xs font-extrabold border-[1.5px] border-ink rounded-full px-2.5 py-0.5 ${
+                variant === 'primary'
+                  ? 'text-ink bg-butter'
+                  : 'text-red-700 bg-rose-100'
+              }`}
+            >
               <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
               Konfirmasi Tindakan
             </div>
@@ -148,7 +160,11 @@ export function ConfirmDialog({
             type="button"
             disabled={isPending}
             onClick={onConfirm}
-            className="brutal-btn bg-red-600 hover:bg-red-700 text-white px-4 py-2 text-sm"
+            className={`brutal-btn px-4 py-2 text-sm ${
+              variant === 'primary'
+                ? 'bg-butter text-ink'
+                : 'bg-red-600 hover:bg-red-700 text-white'
+            }`}
           >
             {isPending ? 'Memproses...' : confirmLabel}
           </button>

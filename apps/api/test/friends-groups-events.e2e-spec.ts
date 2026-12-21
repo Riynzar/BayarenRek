@@ -266,6 +266,101 @@ describe('Phase 4 E2E — Friends, Groups & Events', () => {
         `/groups/${groupId}/members/${abdul.user.id}`,
       );
       expect(adminRemoveBlocked.status).toBe(409);
+
+      // Admin also cannot leave while having unsettled balance (409)
+      const adminLeaveUnsettled = await andi.agent.delete(
+        `/groups/${groupId}/members/${andi.user.id}`,
+      );
+      expect(adminLeaveUnsettled.status).toBe(409);
+
+      // Event and Group with unsettled balances cannot be deleted (409)
+      const deleteUnsettledEvent = await andi.agent.delete(`/events/${eventId}`);
+      expect(deleteUnsettledEvent.status).toBe(409);
+
+      const deleteGroupWithOthers = await andi.agent.delete(`/groups/${groupId}`);
+      expect(deleteGroupWithOthers.status).toBe(409);
+
+      // New event creation sent email with direct deep-link to Abdul
+      const eventEmailCall = ctx.mailMock.sendMail.mock.calls.find(
+        ([mail]) =>
+          mail.to === 'abdul@example.com' &&
+          typeof mail.html === 'string' &&
+          mail.html.includes(`/events/${eventId}`),
+      );
+      expect(eventEmailCall).toBeDefined();
+
+      // Promote Abdul to Admin -> sends email with /groups/:groupId, prevents duplicate promote (409)
+      const promoteRes = await andi.agent.patch(
+        `/groups/${groupId}/members/${abdul.user.id}/promote`,
+      );
+      expect(promoteRes.status).toBe(200);
+      expect(promoteRes.body.member.role).toBe('ADMIN');
+
+      const dupPromote = await andi.agent.patch(
+        `/groups/${groupId}/members/${abdul.user.id}/promote`,
+      );
+      expect(dupPromote.status).toBe(409);
+
+      // Pending settlement still blocks leaving even after promotion
+      const settleRes = await abdul.agent
+        .post(`/events/${eventId}/settlements`)
+        .send({ toUserId: andi.user.id, amount: 15000 });
+      expect(settleRes.status).toBe(201);
+
+      const adminLeavePending = await andi.agent.delete(
+        `/groups/${groupId}/members/${andi.user.id}`,
+      );
+      expect(adminLeavePending.status).toBe(409);
+
+      // Confirm settlement -> balance becomes 0 -> original Admin can now leave cleanly (Abdul remains Admin!)
+      const confirmRes = await andi.agent.patch(
+        `/settlements/${settleRes.body.settlement.id}/confirm`,
+      );
+      expect(confirmRes.status).toBe(200);
+
+      // Even when 100% settled, group still cannot be deleted while other member remains (409)
+      const deleteGroupStillHasOthers = await andi.agent.delete(
+        `/groups/${groupId}`,
+      );
+      expect(deleteGroupStillHasOthers.status).toBe(409);
+
+      // Original Admin leaves cleanly because balances are settled AND Abdul is now Admin
+      const andiLeaves = await andi.agent.delete(
+        `/groups/${groupId}/members/${andi.user.id}`,
+      );
+      expect(andiLeaves.status).toBe(200);
+
+      // Now Abdul is sole member + 100% settled -> deleting group succeeds (200)
+      const abdulDeletes = await abdul.agent.delete(`/groups/${groupId}`);
+      expect(abdulDeletes.status).toBe(200);
+    });
+
+    it('includes direct /friends?tab=PENDING_INCOMING deep-link in friend request email', async () => {
+      const andi = await createAuthedUser(ctx.app, {
+        name: 'Andi',
+        username: 'andi',
+        email: 'andi@example.com',
+      });
+      const abdul = await createAuthedUser(ctx.app, {
+        name: 'Abdul',
+        username: 'abdul',
+        email: 'abdul@example.com',
+      });
+
+      const reqRes = await andi.agent
+        .post('/friends/requests')
+        .send({ addresseeId: abdul.user.id });
+      expect(reqRes.status).toBe(201);
+
+      const friendEmailCall = ctx.mailMock.sendMail.mock.calls.find(
+        ([mail]) =>
+          mail.to === 'abdul@example.com' &&
+          typeof mail.text === 'string' &&
+          mail.text.includes('/friends?tab=PENDING_INCOMING') &&
+          typeof mail.html === 'string' &&
+          mail.html.includes('/friends?tab=PENDING_INCOMING'),
+      );
+      expect(friendEmailCall).toBeDefined();
     });
   });
 

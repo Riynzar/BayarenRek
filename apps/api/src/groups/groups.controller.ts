@@ -74,6 +74,21 @@ export class GroupsController {
     return this.groupsService.addMember(groupId, user.userId, dto);
   }
 
+  @Patch(':groupId/members/:userId/promote')
+  @UseGuards(GroupAdminGuard)
+  @ApiOperation({ summary: 'Promote an existing member to group ADMIN (ADMIN only)' })
+  promoteMember(
+    @Param('groupId') groupId: string,
+    @Param('userId') targetUserId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.groupsService.promoteMemberToAdmin(
+      groupId,
+      user.userId,
+      targetUserId,
+    );
+  }
+
   @Delete(':groupId/members/:userId')
   @ApiOperation({ summary: 'Remove a member (ADMIN) or leave group (self) if net balance is 0' })
   removeMember(

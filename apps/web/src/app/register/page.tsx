@@ -13,8 +13,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { FormEvent, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { FormEvent, Suspense, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -25,6 +25,7 @@ import {
 } from '@/components/mascot/oyen-mascot';
 import { AUTH_ME_QUERY_KEY } from '@/hooks/use-auth';
 import { ApiError, apiFetch, SafeUser } from '@/lib/api';
+import { sanitizeNextPath } from '@/lib/redirect';
 
 const registerSchema = z.object({
   name: z
@@ -59,9 +60,12 @@ interface RequestOtpResponse {
   cooldownSeconds: number;
 }
 
-export default function RegisterPage() {
+function RegisterPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
+  const nextPath = sanitizeNextPath(searchParams.get('next'));
+  const hasCustomNext = nextPath !== '/dashboard';
   const [step, setStep] = useState<'details' | 'verify'>('details');
   const [pendingValues, setPendingValues] = useState<RegisterFormValues | null>(null);
   const [otpCode, setOtpCode] = useState('');
@@ -125,7 +129,7 @@ export default function RegisterPage() {
     onSuccess: (data) => {
       queryClient.setQueryData(AUTH_ME_QUERY_KEY, data.user);
       toast.success(`Akun beres! Selamat datang di BayarenRek!, ${data.user.name}.`);
-      router.replace('/dashboard');
+      router.replace(nextPath);
     },
     onError: (err) => {
       const msg = err instanceof ApiError ? err.message : 'Gagal memverifikasi kode.';
@@ -526,7 +530,11 @@ export default function RegisterPage() {
           <p className="text-sm text-center text-slate-600">
             Sudah punya akun?{' '}
             <Link
-              href="/login"
+              href={
+                hasCustomNext
+                  ? `/login?next=${encodeURIComponent(nextPath)}`
+                  : '/login'
+              }
               className="font-extrabold text-ink underline decoration-2 decoration-butter underline-offset-4 hover:decoration-lime"
             >
               Masuk sek!
@@ -535,5 +543,21 @@ export default function RegisterPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen flex items-center justify-center px-4 py-10 bg-canvas">
+          <div className="brutal-card px-6 py-4 bg-white font-bold text-sm text-ink">
+            Memuat halaman pendaftaran...
+          </div>
+        </main>
+      }
+    >
+      <RegisterPageContent />
+    </Suspense>
   );
 }

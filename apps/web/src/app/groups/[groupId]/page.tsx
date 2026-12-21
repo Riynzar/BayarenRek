@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Calendar,
+  Crown,
   Edit3,
   Plus,
   Receipt,
@@ -118,6 +119,7 @@ export default function GroupDetailPage() {
     | null
     | { type: 'delete-group' }
     | { type: 'remove-member'; userId: string; name: string; isSelf: boolean }
+    | { type: 'promote-member'; userId: string; name: string }
   >(null);
 
   const createEventAnchorRef = useRef<HTMLDivElement>(null);
@@ -285,6 +287,24 @@ export default function GroupDetailPage() {
     },
   });
 
+  const promoteMemberMutation = useMutation({
+    mutationFn: (targetUserId: string) =>
+      apiFetch(`/groups/${groupId}/members/${targetUserId}/promote`, {
+        method: 'PATCH',
+      }),
+    onSuccess: () => {
+      setConfirmState(null);
+      queryClient.invalidateQueries({ queryKey: ['group', groupId] });
+      toast.success('Hak Admin berhasil diberikan ke anggota tersebut!');
+    },
+    onError: (err) => {
+      setConfirmState(null);
+      toast.error(
+        err instanceof ApiError ? err.message : 'Gagal menjadikan anggota sebagai Admin.',
+      );
+    },
+  });
+
   const removeMemberMutation = useMutation({
     mutationFn: (targetUserId: string) =>
       apiFetch(`/groups/${groupId}/members/${targetUserId}`, {
@@ -413,8 +433,25 @@ export default function GroupDetailPage() {
                     <button
                       type="button"
                       disabled={deleteGroupMutation.isPending}
-                      onClick={() => setConfirmState({ type: 'delete-group' })}
-                      className="brutal-btn bg-coral px-3.5 py-2 text-xs text-ink"
+                      title={
+                        group.members.length > 1
+                          ? 'Grup hanya bisa dihapus jika semua peserta lain sudah lunas dan keluar (tinggal admin sendiri)'
+                          : 'Hapus grup ini (hanya jika semua event sudah lunas)'
+                      }
+                      onClick={() => {
+                        if (group.members.length > 1) {
+                          toast.info(
+                            'Grup belum bisa dihapus karena masih ada anggota lain. Semua peserta harus lunas & keluar dulu, atau jadikan anggota lain Admin sebelum kamu keluar.',
+                          );
+                          return;
+                        }
+                        setConfirmState({ type: 'delete-group' });
+                      }}
+                      className={`brutal-btn px-3.5 py-2 text-xs text-ink ${
+                        group.members.length > 1
+                          ? 'bg-slate-100 opacity-75'
+                          : 'bg-coral'
+                      }`}
                     >
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       Hapus
@@ -816,31 +853,52 @@ export default function GroupDetailPage() {
                             </div>
                           </div>
 
-                          {canRemove ? (
-                            <button
-                              type="button"
-                              disabled={removeMemberMutation.isPending}
-                              onClick={() =>
-                                setConfirmState({
-                                  type: 'remove-member',
-                                  userId: m.userId,
-                                  name: m.user.name,
-                                  isSelf: m.userId === user?.id,
-                                })
-                              }
-                              aria-label={
-                                m.userId === user?.id
-                                  ? 'Keluar dari grup'
-                                  : `Keluarkan ${m.user.name}`
-                              }
-                              title={
-                                m.userId === user?.id ? 'Keluar grup' : 'Keluarkan'
-                              }
-                              className="p-1.5 rounded-lg border-[1.5px] border-ink bg-white hover:bg-coral transition-colors"
-                            >
-                              <UserMinus className="w-3.5 h-3.5" aria-hidden="true" />
-                            </button>
-                          ) : null}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {isAdmin && m.role !== 'ADMIN' ? (
+                              <button
+                                type="button"
+                                disabled={promoteMemberMutation.isPending}
+                                onClick={() =>
+                                  setConfirmState({
+                                    type: 'promote-member',
+                                    userId: m.userId,
+                                    name: m.user.name,
+                                  })
+                                }
+                                aria-label={`Jadikan ${m.user.name} sebagai Admin`}
+                                title="Jadikan Admin"
+                                className="p-1.5 rounded-lg border-[1.5px] border-ink bg-white hover:bg-butter transition-colors"
+                              >
+                                <Crown className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            ) : null}
+
+                            {canRemove ? (
+                              <button
+                                type="button"
+                                disabled={removeMemberMutation.isPending}
+                                onClick={() =>
+                                  setConfirmState({
+                                    type: 'remove-member',
+                                    userId: m.userId,
+                                    name: m.user.name,
+                                    isSelf: m.userId === user?.id,
+                                  })
+                                }
+                                aria-label={
+                                  m.userId === user?.id
+                                    ? 'Keluar dari grup'
+                                    : `Keluarkan ${m.user.name}`
+                                }
+                                title={
+                                  m.userId === user?.id ? 'Keluar grup' : 'Keluarkan'
+                                }
+                                className="p-1.5 rounded-lg border-[1.5px] border-ink bg-white hover:bg-coral transition-colors"
+                              >
+                                <UserMinus className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            ) : null}
+                          </div>
                         </div>
                       );
                     })}
@@ -921,35 +979,48 @@ export default function GroupDetailPage() {
 
       <ConfirmDialog
         open={Boolean(confirmState)}
+        variant={
+          confirmState?.type === 'promote-member' ? 'primary' : 'danger'
+        }
         title={
           confirmState?.type === 'delete-group'
             ? `Hapus grup "${group?.name ?? ''}"?`
-            : confirmState?.type === 'remove-member' && confirmState.isSelf
-              ? `Keluar dari grup "${group?.name ?? ''}"?`
-              : `Keluarkan ${confirmState?.type === 'remove-member' ? confirmState.name : ''}?`
+            : confirmState?.type === 'promote-member'
+              ? `Jadikan ${confirmState.name} sebagai Admin?`
+              : confirmState?.type === 'remove-member' && confirmState.isSelf
+                ? `Keluar dari grup "${group?.name ?? ''}"?`
+                : `Keluarkan ${confirmState?.type === 'remove-member' ? confirmState.name : ''}?`
         }
         description={
           confirmState?.type === 'delete-group'
-            ? 'Semua event, pengeluaran, dan riwayat patungan di dalam grup ini akan dihapus permanen dan tidak bisa dikembalikan.'
-            : confirmState?.type === 'remove-member' && confirmState.isSelf
-              ? 'Kamu tidak akan lagi melihat daftar event grup ini kecuali diundang kembali oleh admin.'
-              : 'Anggota ini tidak akan lagi memiliki akses ke grup dan event baru di dalamnya.'
+            ? 'Semua event dan riwayat lunas di grup ini akan dihapus permanen. Pastikan kamu tidak membutuhkan catatan ini lagi.'
+            : confirmState?.type === 'promote-member'
+              ? `${confirmState.name} akan memiliki hak Admin (mengubah grup, mengundang anggota, dan meneruskan pengelolaan grup jika kamu keluar setelah semua saldo lunas).`
+              : confirmState?.type === 'remove-member' && confirmState.isSelf
+                ? 'Kamu hanya bisa keluar jika seluruh saldo & konfirmasi pelunasanmu di grup ini sudah Rp0 (lunas). Jika kamu satu-satunya admin dan masih ada anggota lain, jadikan anggota lain Admin terlebih dahulu.'
+                : 'Anggota hanya bisa dikeluarkan jika seluruh saldo & konfirmasi pelunasannya di grup ini sudah Rp0 (lunas).'
         }
         confirmLabel={
           confirmState?.type === 'delete-group'
             ? 'Hapus Grup'
-            : confirmState?.type === 'remove-member' && confirmState.isSelf
-              ? 'Keluar dari Grup'
-              : 'Keluarkan Anggota'
+            : confirmState?.type === 'promote-member'
+              ? 'Jadikan Admin'
+              : confirmState?.type === 'remove-member' && confirmState.isSelf
+                ? 'Keluar dari Grup'
+                : 'Keluarkan Anggota'
         }
         isPending={
-          deleteGroupMutation.isPending || removeMemberMutation.isPending
+          deleteGroupMutation.isPending ||
+          removeMemberMutation.isPending ||
+          promoteMemberMutation.isPending
         }
         onCancel={() => setConfirmState(null)}
         onConfirm={() => {
           if (!confirmState) return;
           if (confirmState.type === 'delete-group') {
             deleteGroupMutation.mutate();
+          } else if (confirmState.type === 'promote-member') {
+            promoteMemberMutation.mutate(confirmState.userId);
           } else {
             removeMemberMutation.mutate(confirmState.userId);
           }

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { apiFetch, SafeUser } from '@/lib/api';
+import { markManualLogout } from '@/lib/redirect';
 
 export const AUTH_ME_QUERY_KEY = ['auth', 'me'] as const;
 
@@ -24,11 +25,13 @@ export function useAuth() {
   const logoutMutation = useMutation({
     mutationFn: () => apiFetch<{ message: string }>('/auth/logout', { method: 'POST' }),
     onSuccess: () => {
+      markManualLogout();
       queryClient.clear();
       toast.success('Sampai jumpa lagi, rek!');
       router.replace('/login');
     },
     onError: () => {
+      markManualLogout();
       queryClient.clear();
       router.replace('/login');
     },

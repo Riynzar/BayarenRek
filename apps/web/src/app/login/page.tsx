@@ -4,8 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Eye, EyeOff, LogIn } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -16,6 +16,7 @@ import {
 } from '@/components/mascot/oyen-mascot';
 import { AUTH_ME_QUERY_KEY } from '@/hooks/use-auth';
 import { ApiError, apiFetch, SafeUser } from '@/lib/api';
+import { sanitizeNextPath } from '@/lib/redirect';
 
 const loginSchema = z.object({
   email: z.string().email('Masukkan format email yang valid.'),
@@ -24,11 +25,15 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+function LoginPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [focusedField, setFocusedField] = useState<'none' | 'email' | 'password'>('none');
   const [showPassword, setShowPassword] = useState(false);
+
+  const nextPath = sanitizeNextPath(searchParams.get('next'));
+  const hasCustomNext = nextPath !== '/dashboard';
 
   const {
     register,
@@ -49,7 +54,7 @@ export default function LoginPage() {
     onSuccess: (data) => {
       queryClient.setQueryData(AUTH_ME_QUERY_KEY, data.user);
       toast.success(`Halo lagi, ${data.user.name}! Yuk cek patunganmu.`);
-      router.replace('/dashboard');
+      router.replace(nextPath);
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : 'Gagal masuk ke akun.');
@@ -118,6 +123,12 @@ export default function LoginPage() {
               Masuk pakai email dan password akun BayarenRek! kamu.
             </p>
           </div>
+
+          {hasCustomNext ? (
+            <div className="rounded-xl border-2 border-ink bg-butter/40 px-3.5 py-2.5 text-xs font-bold text-ink">
+              Masuk sek ya rek — setelah login kamu langsung diarahkan ke halaman tujuan dari notifikasi!
+            </div>
+          ) : null}
 
           <form
             onSubmit={handleSubmit((values) => loginMutation.mutate(values))}
@@ -234,7 +245,11 @@ export default function LoginPage() {
           <p className="text-sm text-center text-slate-600">
             Belum punya akun?{' '}
             <Link
-              href="/register"
+              href={
+                hasCustomNext
+                  ? `/register?next=${encodeURIComponent(nextPath)}`
+                  : '/register'
+              }
               className="font-extrabold text-ink underline decoration-2 decoration-butter underline-offset-4 hover:decoration-lime"
             >
               Daftar di sini, rek!
@@ -243,5 +258,21 @@ export default function LoginPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen flex items-center justify-center px-4 py-10 bg-canvas">
+          <div className="brutal-card px-6 py-4 bg-white font-bold text-sm text-ink">
+            Memuat halaman masuk...
+          </div>
+        </main>
+      }
+    >
+      <LoginPageContent />
+    </Suspense>
   );
 }

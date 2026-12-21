@@ -1,10 +1,18 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EventStatus, GroupRole, Prisma } from '@prisma/client';
+import {
+  EventStatus,
+  GroupRole,
+  NotificationType,
+  Prisma,
+  SettlementStatus,
+} from '@prisma/client';
 import { buildPaginationMeta } from '../common/utils/pagination.util';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { ListEventsQueryDto } from './dto/list-events-query.dto';
@@ -12,7 +20,10 @@ import { UpdateEventDto } from './dto/update-event.dto';
 
 @Injectable()
 export class EventsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async listGroupEvents(groupId: string, query: ListEventsQueryDto) {
     const page = query.page ?? 1;
@@ -104,9 +115,48 @@ export class EventsService {
         createdBy: {
           select: { id: true, name: true, username: true, avatarPath: true },
         },
+        group: {
+          select: {
+            name: true,
+            members: { select: { userId: true } },
+          },
+        },
       },
     });
-    return { event };
+
+    const recipients = event.group.members
+      .map((m) => m.userId)
+      .filter((uid) => uid !== callerId);
+
+    if (recipients.length > 0) {
+      await Promise.allSettled(
+        recipients.map((userId) =>
+          this.notificationsService.notifyUser({
+            userId,
+            type: NotificationType.GROUP,
+            title: 'Event Baru di Grup',
+            message: `${event.createdBy.name} membuat event baru "${event.title}" di grup "${event.group.name}". Yuk cek detailnya, rek!`,
+            linkUrl: `/events/${event.id}`,
+            ctaLabel: 'Buka Event Baru',
+            sendEmail: true,
+          }),
+        ),
+      );
+    }
+
+    return {
+      event: {
+        id: event.id,
+        groupId: event.groupId,
+        title: event.title,
+        description: event.description,
+        eventDate: event.eventDate,
+        status: event.status,
+        createdById: event.createdById,
+        createdAt: event.createdAt,
+        createdBy: event.createdBy,
+      },
+    };
   }
 
   async getEvent(eventId: string, callerId: string) {
@@ -209,6 +259,31 @@ export class EventsService {
   async deleteEvent(eventId: string, callerId: string) {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
+      include: {
+        expenses: {
+          select: {
+            paidById: true,
+            totalAmount: true,
+            shares: { select: { userId: true, amountOwed: true } },
+          },
+        },
+        settlements: {
+          where: {
+            status: {
+              in: [
+                SettlementStatus.CONFIRMED,
+                SettlementStatus.PENDING_CONFIRMATION,
+              ],
+            },
+          },
+          select: {
+            fromUserId: true,
+            toUserId: true,
+            amount: true,
+            status: true,
+          },
+        },
+      },
     });
     if (!event) {
       throw new NotFoundException('Event tidak ditemukan.');
@@ -222,6 +297,41 @@ export class EventsService {
       throw new ForbiddenException(
         'Hanya pembuat event atau admin grup yang bisa menghapus event ini.',
       );
+    }
+
+    const hasPending = event.settlements.some(
+      (s) => s.status === SettlementStatus.PENDING_CONFIRMATION,
+    );
+    if (hasPending) {
+      throw new ConflictException(
+        'Event tidak bisa dihapus karena masih ada pelunasan menunggu konfirmasi. Selesaikan dulu agar catatan transaksi tetap adil.',
+      );
+    }
+
+    const netByUser = new Map<string, number>();
+    const addNet = (uid: string, delta: number) => {
+      netByUser.set(uid, (netByUser.get(uid) ?? 0) + delta);
+    };
+
+    for (const exp of event.expenses) {
+      addNet(exp.paidById, exp.totalAmount);
+      for (const share of exp.shares) {
+        addNet(share.userId, -share.amountOwed);
+      }
+    }
+    for (const s of event.settlements) {
+      if (s.status === SettlementStatus.CONFIRMED) {
+        addNet(s.fromUserId, s.amount);
+        addNet(s.toUserId, -s.amount);
+      }
+    }
+
+    for (const net of netByUser.values()) {
+      if (net !== 0) {
+        throw new ConflictException(
+          'Event tidak bisa dihapus karena masih ada saldo utang yang belum lunas. Lunasi semua patungan dulu agar tracking tetap adil, rek!',
+        );
+      }
     }
 
     await this.prisma.event.delete({ where: { id: eventId } });

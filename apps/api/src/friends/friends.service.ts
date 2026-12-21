@@ -197,7 +197,8 @@ export class FriendsService {
           type: NotificationType.FRIEND,
           title: 'Pertemanan Diterima',
           message: `${callerName} menerima permintaan pertemananmu. Yuk patungan bareng, rek!`,
-          linkUrl: '/friends',
+          linkUrl: '/friends?tab=ACCEPTED',
+          ctaLabel: 'Lihat Daftar Teman',
           sendEmail: true,
         });
         return { friendship: accepted, autoAccepted: true };
@@ -218,7 +219,8 @@ export class FriendsService {
         type: NotificationType.FRIEND,
         title: 'Permintaan Pertemanan',
         message: `${callerName} mengajak kamu berteman di BayarenRek!`,
-        linkUrl: '/friends',
+        linkUrl: '/friends?tab=PENDING_INCOMING',
+        ctaLabel: 'Lihat Permintaan Teman',
         sendEmail: true,
       });
       return { friendship: resent, autoAccepted: false };
@@ -237,7 +239,8 @@ export class FriendsService {
       type: NotificationType.FRIEND,
       title: 'Permintaan Pertemanan',
       message: `${callerName} mengajak kamu berteman di BayarenRek!`,
-      linkUrl: '/friends',
+      linkUrl: '/friends?tab=PENDING_INCOMING',
+      ctaLabel: 'Lihat Permintaan Teman',
       sendEmail: true,
     });
 
@@ -271,7 +274,8 @@ export class FriendsService {
       type: NotificationType.FRIEND,
       title: 'Pertemanan Diterima',
       message: `${updated.addressee.name} menerima permintaan pertemananmu, rek!`,
-      linkUrl: '/friends',
+      linkUrl: '/friends?tab=ACCEPTED',
+      ctaLabel: 'Lihat Daftar Teman',
       sendEmail: true,
     });
 

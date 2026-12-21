@@ -10,7 +10,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/app-shell';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
@@ -48,12 +49,31 @@ interface FriendshipItem {
 
 type FriendTab = 'ACCEPTED' | 'PENDING_INCOMING' | 'PENDING_OUTGOING';
 
-export default function FriendsPage() {
+function parseFriendTab(raw: string | null): FriendTab {
+  if (raw === 'PENDING_INCOMING' || raw === 'PENDING_OUTGOING' || raw === 'ACCEPTED') {
+    return raw;
+  }
+  return 'ACCEPTED';
+}
+
+function FriendsPageContent() {
   const { user } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<FriendTab>('ACCEPTED');
+  const [tab, setTab] = useState<FriendTab>(() =>
+    parseFriendTab(searchParams.get('tab')),
+  );
   const [filterQ, setFilterQ] = useState('');
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    if (paramTab) {
+      setTab(parseFriendTab(paramTab));
+      setPage(1);
+    }
+  }, [searchParams]);
 
   const [searchQ, setSearchQ] = useState('');
   const [searchPage, setSearchPage] = useState(1);
@@ -309,6 +329,12 @@ export default function FriendsPage() {
                   onClick={() => {
                     setTab(item.id);
                     setPage(1);
+                    router.replace(
+                      item.id === 'ACCEPTED'
+                        ? '/friends'
+                        : `/friends?tab=${item.id}`,
+                      { scroll: false },
+                    );
                   }}
                   className={`brutal-btn px-4 py-2 text-xs sm:text-sm ${
                     tab === item.id ? 'bg-butter text-ink' : 'bg-white text-slate-700'
@@ -465,5 +491,19 @@ export default function FriendsPage() {
         }}
       />
     </AppShell>
+  );
+}
+
+export default function FriendsPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell>
+          <LoadingCards count={3} />
+        </AppShell>
+      }
+    >
+      <FriendsPageContent />
+    </Suspense>
   );
 }
