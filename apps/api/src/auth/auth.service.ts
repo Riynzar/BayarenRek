@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { CookieOptions, Response } from 'express';
@@ -201,20 +202,44 @@ export class AuthService {
     return { accessToken, refreshToken, familyId: resolvedFamilyId };
   }
 
-  async requestRegisterOtp(dto: RequestRegisterOtpDto) {
+  private async assertUniqueUserIdentity(params: {
+    email: string;
+    username: string;
+    name?: string;
+  }): Promise<void> {
+    const trimmedName = params.name?.trim();
     const existing = await this.prisma.user.findFirst({
       where: {
-        OR: [{ email: dto.email }, { username: dto.username }],
+        OR: [
+          { email: { equals: params.email, mode: 'insensitive' } },
+          { username: { equals: params.username, mode: 'insensitive' } },
+          ...(trimmedName
+            ? [{ name: { equals: trimmedName, mode: 'insensitive' as const } }]
+            : []),
+        ],
       },
-      select: { email: true, username: true },
+      select: { email: true, username: true, name: true },
     });
 
-    if (existing) {
-      if (existing.email === dto.email) {
-        throw new ConflictException('Email sudah terdaftar.');
-      }
+    if (!existing) {
+      return;
+    }
+
+    if (existing.email.toLowerCase() === params.email.toLowerCase()) {
+      throw new ConflictException('Email sudah terdaftar.');
+    }
+    if (existing.username.toLowerCase() === params.username.toLowerCase()) {
       throw new ConflictException('Username sudah digunakan.');
     }
+    throw new ConflictException('Nama sudah digunakan.');
+  }
+
+  async requestRegisterOtp(dto: RequestRegisterOtpDto) {
+    await this.assertUniqueUserIdentity({
+      email: dto.email,
+      username: dto.username,
+      name: dto.name,
+    });
 
     const now = new Date();
     const latestCode = await this.prisma.emailVerificationCode.findFirst({
@@ -315,19 +340,11 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto, res: Response) {
-    const existing = await this.prisma.user.findFirst({
-      where: {
-        OR: [{ email: dto.email }, { username: dto.username }],
-      },
-      select: { email: true, username: true },
+    await this.assertUniqueUserIdentity({
+      email: dto.email,
+      username: dto.username,
+      name: dto.name,
     });
-
-    if (existing) {
-      if (existing.email === dto.email) {
-        throw new ConflictException('Email sudah terdaftar.');
-      }
-      throw new ConflictException('Username sudah digunakan.');
-    }
 
     const now = new Date();
     const verification = await this.prisma.emailVerificationCode.findFirst({
@@ -370,26 +387,39 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
-    const user = await this.prisma.$transaction(async (tx) => {
-      const consumed = await tx.emailVerificationCode.updateMany({
-        where: { id: verification.id, consumedAt: null },
-        data: { consumedAt: new Date() },
+    let user;
+    try {
+      user = await this.prisma.$transaction(async (tx) => {
+        const consumed = await tx.emailVerificationCode.updateMany({
+          where: { id: verification.id, consumedAt: null },
+          data: { consumedAt: new Date() },
+        });
+        if (consumed.count !== 1) {
+          throw new BadRequestException(
+            'Kode verifikasi sudah digunakan. Silakan kirim ulang kode baru.',
+          );
+        }
+
+        return tx.user.create({
+          data: {
+            name: dto.name,
+            username: dto.username,
+            email: dto.email,
+            passwordHash,
+          },
+        });
       });
-      if (consumed.count !== 1) {
-        throw new BadRequestException(
-          'Kode verifikasi sudah digunakan. Silakan kirim ulang kode baru.',
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'Nama, username, atau email sudah digunakan.',
         );
       }
-
-      return tx.user.create({
-        data: {
-          name: dto.name,
-          username: dto.username,
-          email: dto.email,
-          passwordHash,
-        },
-      });
-    });
+      throw err;
+    }
 
     const tokens = await this.issueTokenPair(user);
     this.setAuthCookies(res, tokens.accessToken, tokens.refreshToken);

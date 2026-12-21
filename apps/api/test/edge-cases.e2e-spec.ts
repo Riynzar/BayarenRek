@@ -43,6 +43,16 @@ describe('Coverage Edge Cases E2E — Groups, Friends, Users, Expenses & Settlem
       .send({ username: 'abdul' });
     expect(dupUsername.status).toBe(409);
 
+    const dupName = await andi.agent
+      .patch('/users/me')
+      .send({ name: 'aBdUl' });
+    expect(dupName.status).toBe(409);
+
+    const okSelfNameCase = await andi.agent
+      .patch('/users/me')
+      .send({ name: 'ANDI' });
+    expect(okSelfNameCase.status).toBe(200);
+
     const okUsername = await andi.agent
       .patch('/users/me')
       .send({ username: 'andi_new' });

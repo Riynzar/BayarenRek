@@ -98,7 +98,7 @@ export class UsersService {
     if (dto.username) {
       const taken = await this.prisma.user.findFirst({
         where: {
-          username: dto.username,
+          username: { equals: dto.username, mode: 'insensitive' },
           id: { not: userId },
         },
         select: { id: true },
@@ -108,15 +108,38 @@ export class UsersService {
       }
     }
 
-    const updated = await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        ...(dto.name !== undefined ? { name: dto.name } : {}),
-        ...(dto.username !== undefined ? { username: dto.username } : {}),
-      },
-    });
+    if (dto.name !== undefined) {
+      const nameTaken = await this.prisma.user.findFirst({
+        where: {
+          name: { equals: dto.name.trim(), mode: 'insensitive' },
+          id: { not: userId },
+        },
+        select: { id: true },
+      });
+      if (nameTaken) {
+        throw new ConflictException('Nama sudah digunakan.');
+      }
+    }
 
-    return { user: this.authService.toSafeUser(updated) };
+    try {
+      const updated = await this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          ...(dto.name !== undefined ? { name: dto.name } : {}),
+          ...(dto.username !== undefined ? { username: dto.username } : {}),
+        },
+      });
+
+      return { user: this.authService.toSafeUser(updated) };
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        throw new ConflictException('Nama atau username sudah digunakan.');
+      }
+      throw err;
+    }
   }
 
   async updateAvatar(userId: string, file?: Express.Multer.File) {

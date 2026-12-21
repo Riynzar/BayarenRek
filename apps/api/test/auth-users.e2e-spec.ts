@@ -235,6 +235,15 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
         });
       expect(dupOtpUserRes.status).toBe(409);
 
+      const dupOtpNameRes = await request(server)
+        .post('/auth/register/request-otp')
+        .send({
+          name: '  aNdI  ',
+          username: 'other_user',
+          email: 'other@example.com',
+        });
+      expect(dupOtpNameRes.status).toBe(409);
+
       const dupEmailRes = await request(server).post('/auth/register').send({
         name: 'Other',
         username: 'other_user',
@@ -252,6 +261,15 @@ describe('Phase 3 E2E — Auth, Origin Guard, Users & Avatar Uploads', () => {
         otpCode: '123456',
       });
       expect(dupUserRes.status).toBe(409);
+
+      const dupNameRes = await request(server).post('/auth/register').send({
+        name: 'ANDI',
+        username: 'other_user',
+        email: 'other@example.com',
+        password: 'Password123',
+        otpCode: '123456',
+      });
+      expect(dupNameRes.status).toBe(409);
     });
 
     it('returns 401 when accessing /auth/me without a token', async () => {
