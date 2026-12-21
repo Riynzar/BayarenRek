@@ -13,7 +13,6 @@ import {
   Search,
   Trash2,
   UserMinus,
-  UserPlus,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -22,6 +21,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import {
+  FriendPickerDropdown,
+  FriendPickerOption,
+} from '@/components/groups/friend-picker-dropdown';
 import { AppShell, FAB_ACTION_EVENT } from '@/components/layout/app-shell';
 import { OyenMascot } from '@/components/mascot/oyen-mascot';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -92,14 +95,7 @@ interface EventListItem {
   totalExpenseAmount: number;
 }
 
-interface FriendRecord {
-  id: string;
-  user: {
-    id: string;
-    name: string;
-    username: string;
-  };
-}
+type FriendRecord = FriendPickerOption;
 
 const createEventSchema = z.object({
   title: z
@@ -134,7 +130,7 @@ export default function GroupDetailPage() {
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [memberIdentifier, setMemberIdentifier] = useState('');
-  const [selectedFriendId, setSelectedFriendId] = useState('');
+  const [addingFriendId, setAddingFriendId] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<
     | null
     | { type: 'delete-group' }
@@ -290,19 +286,23 @@ export default function GroupDetailPage() {
   });
 
   const addMemberMutation = useMutation({
-    mutationFn: (payload: { userId?: string; identifier?: string }) =>
-      apiFetch<{
+    mutationFn: (payload: { userId?: string; identifier?: string }) => {
+      if (payload.userId) {
+        setAddingFriendId(payload.userId);
+      }
+      return apiFetch<{
         addedDirectly?: boolean;
         invitationPending?: boolean;
         message?: string;
       }>(`/groups/${groupId}/members`, {
         method: 'POST',
         body: JSON.stringify(payload),
-      }),
+      });
+    },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['group', groupId] });
       setMemberIdentifier('');
-      setSelectedFriendId('');
+      setAddingFriendId(null);
       if (res.invitationPending) {
         toast.info(
           res.message ||
@@ -313,6 +313,7 @@ export default function GroupDetailPage() {
       }
     },
     onError: (err) => {
+      setAddingFriendId(null);
       toast.error(
         err instanceof ApiError ? err.message : 'Gagal menambahkan anggota.',
       );
@@ -961,32 +962,14 @@ export default function GroupDetailPage() {
                       </h3>
 
                       {availableFriends.length > 0 ? (
-                        <div className="flex gap-2">
-                          <select
-                            aria-label="Pilih dari daftar teman"
-                            value={selectedFriendId}
-                            onChange={(e) => setSelectedFriendId(e.target.value)}
-                            className="brutal-input py-2 text-xs flex-1"
-                          >
-                            <option value="">Pilih dari teman...</option>
-                            {availableFriends.map((f) => (
-                              <option key={f.user.id} value={f.user.id}>
-                                {f.user.name} (@{f.user.username})
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            disabled={!selectedFriendId || addMemberMutation.isPending}
-                            onClick={() =>
-                              addMemberMutation.mutate({ userId: selectedFriendId })
-                            }
-                            className="brutal-btn bg-lime px-3 py-2 text-xs text-ink"
-                            aria-label="Tambahkan teman ke grup"
-                          >
-                            <UserPlus className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                        </div>
+                        <FriendPickerDropdown
+                          friends={availableFriends}
+                          isPending={addMemberMutation.isPending}
+                          addingUserId={addingFriendId}
+                          onAddFriend={(userId) =>
+                            addMemberMutation.mutate({ userId })
+                          }
+                        />
                       ) : null}
 
                       <form
