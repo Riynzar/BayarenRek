@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Bell, BellOff, Camera, Save } from 'lucide-react';
+import { Bell, BellOff, Camera, LogOut, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -48,7 +48,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 export default function SettingsPage() {
-  const { user } = useAuth();
+  const { user, logout, isLoggingOut } = useAuth();
   const queryClient = useQueryClient();
   const [pushBusy, setPushBusy] = useState(false);
 
@@ -196,10 +196,10 @@ export default function SettingsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-              Pengaturan Akun
+              Profil &amp; Pengaturan
             </h1>
             <p className="text-sm text-slate-600">
-              Atur profil, foto avatar, dan notifikasi Web Push kamu di sini.
+              Atur profil, foto avatar, notifikasi Web Push, dan sesi akun kamu di sini.
             </p>
           </div>
           <OyenMascot
@@ -381,6 +381,25 @@ export default function SettingsPage() {
               {pushBusy ? 'Memproses...' : 'Aktifkan Push'}
             </button>
           )}
+        </section>
+
+        {/* Session & Logout */}
+        <section className="brutal-card p-6 bg-rose-50/70 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1 max-w-md">
+            <h2 className="font-extrabold text-lg text-ink">Sesi Akun</h2>
+            <p className="text-xs text-slate-700">
+              Keluar dari akun <span className="font-bold text-ink">@{user?.username}</span> di perangkat ini. Kamu bisa login lagi kapan saja.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isLoggingOut}
+            onClick={logout}
+            className="brutal-btn bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 text-sm"
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+            {isLoggingOut ? 'Keluar...' : 'Keluar dari Akun'}
+          </button>
         </section>
       </div>
     </AppShell>

@@ -30,7 +30,7 @@ const NAV_LINKS = [
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, isLoading, logout } = useAuth();
+  const { user, isLoading, logout, isLoggingOut } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const notifPreview = useUnreadNotificationsPreview(Boolean(user));
@@ -105,8 +105,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <Link
               href="/settings"
-              aria-label="Pengaturan Profil"
-              className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border-2 border-ink bg-white hover:bg-slate-50 shadow-brutal-sm shrink-0"
+              aria-label="Profil dan Pengaturan"
+              title="Profil & Pengaturan"
+              className={`inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border-2 border-ink shadow-brutal-sm shrink-0 transition-colors ${
+                isActive('/settings')
+                  ? 'bg-butter text-ink'
+                  : 'bg-white hover:bg-slate-50 text-ink'
+              }`}
             >
               {user.avatarPath ? (
                 <img
@@ -126,12 +131,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <button
               type="button"
+              disabled={isLoggingOut}
               onClick={logout}
-              aria-label="Keluar"
-              title="Keluar"
-              className="w-9 h-9 lg:w-10 lg:h-10 rounded-full border-2 border-ink bg-white hover:bg-coral flex items-center justify-center shadow-brutal-sm transition-colors shrink-0"
+              aria-label="Keluar dari akun"
+              title="Keluar dari akun"
+              className="inline-flex items-center justify-center gap-1.5 h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-full border-2 border-ink bg-red-600 hover:bg-red-700 text-white text-xs lg:text-sm font-bold shadow-brutal-sm transition-colors shrink-0 disabled:opacity-60"
             >
-              <LogOut className="w-4 h-4 text-ink" aria-hidden="true" />
+              <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline whitespace-nowrap">Keluar</span>
             </button>
           </div>
         </nav>
@@ -161,11 +168,37 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
           <Link
             href="/settings"
-            aria-label="Pengaturan"
-            className="w-9 h-9 rounded-full border-2 border-ink bg-white flex items-center justify-center shadow-brutal-sm"
+            aria-label="Profil dan Pengaturan"
+            title="Profil & Pengaturan"
+            className={`inline-flex items-center gap-1.5 pl-1 pr-2.5 h-9 rounded-full border-2 border-ink shadow-brutal-sm transition-colors ${
+              isActive('/settings')
+                ? 'bg-butter text-ink'
+                : 'bg-white text-ink'
+            }`}
           >
-            <Settings className="w-4 h-4 text-ink" aria-hidden="true" />
+            {user.avatarPath ? (
+              <img
+                src={getProtectedFileUrl('avatars', user.id, user.avatarPath)}
+                alt={user.name}
+                className="w-6 h-6 rounded-full object-cover border border-ink shrink-0"
+              />
+            ) : (
+              <span className="w-6 h-6 rounded-full bg-lime border border-ink flex items-center justify-center text-[10px] font-extrabold shrink-0">
+                {getInitials(user.name)}
+              </span>
+            )}
+            <Settings className="w-3.5 h-3.5 text-ink shrink-0" aria-hidden="true" />
           </Link>
+          <button
+            type="button"
+            disabled={isLoggingOut}
+            onClick={logout}
+            aria-label="Keluar dari akun"
+            title="Keluar dari akun"
+            className="w-9 h-9 rounded-full border-2 border-ink bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-brutal-sm transition-colors disabled:opacity-60"
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
       </header>
 
