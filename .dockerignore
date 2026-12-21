@@ -8,8 +8,8 @@ dist
 **/.next
 coverage
 **/coverage
-uploads
-**/uploads
+/uploads
+/apps/api/uploads
 .env
 .env.*
 !.env.example

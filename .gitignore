@@ -13,9 +13,9 @@ apps/web/.env
 apps/web/.env.local
 services/ocr/.env
 
-# Local file uploads
-uploads/
-apps/api/uploads/
+# Local file uploads (anchored so src/common/uploads/ source code is never ignored)
+/uploads/
+/apps/api/uploads/
 
 # Build & cache outputs
 dist/
