@@ -71,7 +71,7 @@ export default function DashboardPage() {
               bubblePosition="top"
             />
             <div className="space-y-1.5">
-              <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">
+              <p className="text-xs font-extrabold tracking-wide text-slate-500">
                 BayarenRek! · Tak Talangi Sek, Tapi Bayaren Rek!
               </p>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
